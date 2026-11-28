@@ -1,14 +1,18 @@
 import type { Agent, Mode, PlayerId } from "../types";
 import { agentArtUrl } from "../Logic/agentArt";
-import { MODES } from "../Data/modes";
+import { MODES, resolveDraftScript } from "../Data/modes";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Wipe } from "../Components/Wipe";
 
 
-function getGlobalPickNumbers(mode: Mode, player: PlayerId): number[] {
+function getGlobalPickNumbers(
+  mode: Mode,
+  player: PlayerId,
+  priority: PlayerId | null,
+): number[] {
   const result: number[] = [];
   let global = 1;
-  for (const segment of MODES[mode].draftScript) {
+  for (const segment of resolveDraftScript(MODES[mode].draftScript, priority)) {
     if (segment.type !== "pick") continue;
     for (let i = 0; i < (segment.count ?? 0); i++) {
       if (segment.player === player) result.push(global);
@@ -242,6 +246,7 @@ export function PickList({
   picksPerPlayer,
   displayName,
   player,
+  priority,
   pendingAgent,
   nextUpIndex,
   pickingIndex,
@@ -251,11 +256,12 @@ export function PickList({
   picksPerPlayer: number;
   displayName: (p: PlayerId | null) => string;
   player: PlayerId;
+  priority: PlayerId | null; // coin-toss winner = draft role A
   pendingAgent?: Agent | null;
   nextUpIndex: number | null;
   pickingIndex: number | null;
 }) {
-  const picks = getGlobalPickNumbers(mode, player);
+  const picks = getGlobalPickNumbers(mode, player, priority);
 
   return (
     <PlayerList

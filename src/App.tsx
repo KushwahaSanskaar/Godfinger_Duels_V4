@@ -18,6 +18,7 @@ import { nextUpSlot } from "./Logic/nextUp";
 import { PauseOverlay } from "./Components/PauseOverlay";
 import { preloadGameImages } from "./Logic/preloadImages";
 import { PhaseCutIn } from "./Components/PhaseCutIn";
+import { Notice } from "./Components/Notice";
 
 
 const CUT_INS: Partial<Record<string, { kicker: string; title: string }>> = {
@@ -98,6 +99,7 @@ export default function App() {
     cfg: game.cfg,
     draftQueue: game.draftQueue,
     draftPointer: game.draftPointer,
+    priority: game.priority,
     round: game.round,
     roundStage: game.roundStage,
     roundLog: game.roundLog,
@@ -155,6 +157,7 @@ export default function App() {
                       mode={game.mode}
                       picksPerPlayer={game.cfg.picksPerPlayer}
                       displayName={game.displayName}
+                      priority={game.priority}
                       player="p1"
                       pendingAgent={
                         game.draftItem?.player === "p1" ? pendingDraftAgent : null
@@ -214,6 +217,7 @@ export default function App() {
                       mode={game.mode}
                       picksPerPlayer={game.cfg.picksPerPlayer}
                       displayName={game.displayName}
+                      priority={game.priority}
                       player="p2"
                       pendingAgent={
                         game.draftItem?.player === "p2" ? pendingDraftAgent : null
@@ -222,6 +226,23 @@ export default function App() {
                       pickingIndex={pickingPlayer === "p2" ? game.rosters.p2.length : null}
                     />
                   </div>
+                </div>
+              )}
+
+              {game.phase === "gameplay" && game.vetoSaved.length > 0 && (
+                <div className="mb-4 flex">
+                  <Notice
+                    className="border-event bg-event-plate text-event-light"
+                    title="VETO CARD PLAYED"
+                    icon="◆"
+                  >
+                    {game.vetoSaved
+                      .map((p) => game.displayName(p).toUpperCase())
+                      .join(" AND ")}
+                    {" "}
+                    {game.vetoSaved.length > 1 ? "WERE" : "WAS"} ON THE VERGE OF
+                    ELIMINATION. THE CARD WAS SPENT AND NO AGENTS WERE REMOVED.
+                  </Notice>
                 </div>
               )}
 
@@ -264,6 +285,7 @@ export default function App() {
                   onChooseMorph={game.chooseMorph}
                   isControlEligible={game.isControlEligible}
                   onToggleControl={game.toggleControlPick}
+                  onChooseControlForm={game.chooseControlForm}
                   onConfirmControl={game.confirmControl}
                   onControlTimeout={game.autoResolveControl}
                   rosters={game.rosters}

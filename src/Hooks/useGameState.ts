@@ -19,6 +19,7 @@ import {
   MODES,
   groupForSpecialty,
   OVERTIME_STREAK_TO_WIN,
+  resolveDraftScript,
 } from "../Data/modes";
 import type { ModifierDef } from "../Data/Events/universalModifiers";
 import {
@@ -98,10 +99,14 @@ function randomFrom<T>(arr: T[]): T | undefined {
 // Flattens the mode's explicit draft script into individual queue items —
 // e.g. { type: "pick", player: "p1", count: 2 } becomes two consecutive
 // { type: "pick", player: "p1" } entries.
-function buildDraftQueue(mode: Mode): DraftQueueItem[] {
+function buildDraftQueue(
+  mode: Mode,
+  priority: PlayerId | null,
+): DraftQueueItem[] {
   const cfg = MODES[mode];
   const queue: DraftQueueItem[] = [];
-  cfg.draftScript.forEach((segment) => {
+  // A in the script = the coin-toss winner, B = the loser
+  resolveDraftScript(cfg.draftScript, priority).forEach((segment) => {
     if (segment.type === "event") {
       queue.push({ type: "event" });
     } else if (segment.player && segment.count) {
@@ -294,6 +299,9 @@ export function useGameState() {
     p1: [],
     p2: [],
   });
+  // Players whose Veto Card was just played automatically to save them from
+  // elimination. Shown as a banner until the next squad is being built.
+  const [vetoSaved, setVetoSaved] = useTracked<PlayerId[]>([]);
   // Emergency Reinforcements: a loss costs this many agents (0 = the normal 2).
   const [lossPenalty, setLossPenalty] = useTracked<Record<PlayerId, number>>({
     p1: 0,
@@ -316,6 +324,14 @@ export function useGameState() {
   // ---- squad building that involves the opponent (Puppeteer / Mind Control) ----
   // controlPicks[p] = the agent the OPPONENT chose for p's last slot.
   const [controlPicks, setControlPicks] = useTracked<
+    Record<PlayerId, string | null>
+  >({
+    p1: null,
+    p2: null,
+  });
+  // controlForms[p] = what the OPPONENT chose for a Soul Stone / Invitation they gave
+  // p as the last slot (the agent it becomes). null until the opponent has chosen.
+  const [controlForms, setControlForms] = useTracked<
     Record<PlayerId, string | null>
   >({
     p1: null,
@@ -502,7 +518,7 @@ export function useGameState() {
   }
 
   function confirmPriorityAndBegin() {
-    setDraftQueue(buildDraftQueue(mode));
+    setDraftQueue(buildDraftQueue(mode, priority));
     setPhase("ban");
   }
 
@@ -968,6 +984,7 @@ export function useGameState() {
     lockedSquadRef.current = { p1: false, p2: false };
     controlLockedRef.current = { p1: false, p2: false };
     setControlPicks({ p1: null, p2: null });
+    setControlForms({ p1: null, p2: null });
     setControlLocked({ p1: false, p2: false });
     setSwapped(false);
     setForcedPick({ p1: null, p2: null });
@@ -980,6 +997,7 @@ export function useGameState() {
 
   function confirmBossAndBeginSquad() {
     const mod = roundEffects.modifier?.id;
+    setVetoSaved([]);
     resetSquadBuilding();
     if (mod === "tunnel-vision") {
       // One random agent each is already in the squad (and locked there). The
@@ -1259,10 +1277,28 @@ export function useGameState() {
     const target = other(controller);
     if (!controlOpenFor(target) || controlLockedRef.current[target]) return;
     if (!isControlEligible(controller, agent.id)) return;
+    // A Soul Stone / Invitation is picked through the form popup (chooseControlForm).
+    if (isMorphItem(agent.id)) return;
+    setControlForms((f) => ({ ...f, [target]: null }));
     setControlPicks((c) => ({
       ...c,
       [target]: c[target] === agent.id ? null : agent.id,
     }));
+  }
+
+  // The controller gives their opponent a Soul Stone / Invitation AND decides which
+  // agent it becomes (instead of a random one).
+  function chooseControlForm(
+    controller: PlayerId,
+    itemId: string,
+    agentId: string,
+  ) {
+    const target = other(controller);
+    if (!controlOpenFor(target) || controlLockedRef.current[target]) return;
+    if (!isMorphItem(itemId) || !isControlEligible(controller, itemId)) return;
+    if (!morphOptionsFor(target, itemId).some((a) => a.id === agentId)) return;
+    setControlPicks((c) => ({ ...c, [target]: itemId }));
+    setControlForms((f) => ({ ...f, [target]: agentId }));
   }
 
   function lockControl(target: PlayerId, agentId: string) {
@@ -1272,9 +1308,17 @@ export function useGameState() {
     setControlPicks((c) => ({ ...c, [target]: agentId }));
     // the chosen agent becomes the target's last squad slot
     if (isMorphItem(agentId)) {
-      // the opponent chose a Soul Stone / Invitation for them: its form is rolled for them
+      // the opponent chose a Soul Stone / Invitation for them, and the form they
+      // picked is used (only if they ran out of time is it rolled)
       const full = [...squads[target], agentId];
-      const conv = splitInvitations(target, full, resolveMorphs(target, full));
+      const forms = resolveMorphs(target, full);
+      const chosenForm = controlForms[target];
+      if (
+        chosenForm &&
+        morphOptionsFor(target, agentId).some((a) => a.id === chosenForm)
+      )
+        forms[agentId] = chosenForm;
+      const conv = splitInvitations(target, full, forms);
       setSquads((s) => ({ ...s, [target]: conv.squad }));
       setMorphChoices((m) => ({ ...m, [target]: conv.forms }));
       applyRosterSwaps(target, conv.swaps);
@@ -1289,6 +1333,8 @@ export function useGameState() {
     const pick = controlPicks[target];
     if (!pick || !controlOpenFor(target)) return;
     if (!isControlEligible(controller, pick)) return;
+    // a Soul Stone / Invitation also needs the form the controller chose for it
+    if (isMorphItem(pick) && !controlForms[target]) return;
     lockControl(target, pick);
   }
 
@@ -1420,13 +1466,25 @@ export function useGameState() {
     setPendingRoundWinner(other(loser));
 
     // Removal takes `count` agents; a loser who couldn't field a full squad
-    // afterwards has lost the match. A Veto Card does NOT prevent that: it only
-    // spares the agents of a loser who could afford the removal anyway.
+    // afterwards has lost the match, unless they hold a Veto Card: on the verge
+    // of elimination it is played automatically as a lifeline (nothing is removed).
     if (
       lossEndsMatch(rosters[loser].length, cfg.minRoster, removalCountFor(loser))
     ) {
-      setWinner(other(loser));
-      setPhase("gameover");
+      if (!veto[loser]) {
+        setWinner(other(loser));
+        setPhase("gameover");
+        return;
+      }
+      const nextVeto = { ...veto, [loser]: false };
+      setVeto(nextVeto);
+      setVetoSaved([loser]);
+      setEliminatedThisRound({ p1: [], p2: [] });
+      finishRoundAndAdvance({ p1: [], p2: [] }, other(loser), {
+        rosters,
+        eliminatedPool,
+        veto: nextVeto,
+      });
       return;
     }
 
@@ -1452,25 +1510,50 @@ export function useGameState() {
     recordPlayed();
     setPendingRoundWinner(null); // nobody won this round
 
-    if (
-      lossEndsMatch(rosters.p1.length, cfg.minRoster, removalCountFor("p1"))
-    ) {
+    // On the verge of elimination a Veto Card is played automatically; without one
+    // the player loses the match.
+    const onVerge = (p: PlayerId) =>
+      lossEndsMatch(rosters[p].length, cfg.minRoster, removalCountFor(p));
+    if (onVerge("p1") && !veto.p1) {
       setWinner("p2");
       setPhase("gameover");
       return;
     }
-    if (
-      lossEndsMatch(rosters.p2.length, cfg.minRoster, removalCountFor("p2"))
-    ) {
+    if (onVerge("p2") && !veto.p2) {
       setWinner("p1");
       setPhase("gameover");
       return;
     }
+    const saved = (["p1", "p2"] as PlayerId[]).filter(
+      (p) => onVerge(p) && veto[p],
+    );
+    if (saved.length > 0) {
+      const nextVeto = {
+        p1: veto.p1 && !saved.includes("p1"),
+        p2: veto.p2 && !saved.includes("p2"),
+      };
+      setVeto(nextVeto);
+      setVetoSaved(saved);
+    }
 
-    const p1Removal = buildPendingRemovalFor("p1");
-    const p2Removal = buildPendingRemovalFor("p2");
-    setPendingRemovals([p1Removal, p2Removal]);
-    setRemovalSelection(p1Removal.locked ?? []);
+    const removals = (["p1", "p2"] as PlayerId[])
+      .filter((p) => !saved.includes(p))
+      .map(buildPendingRemovalFor);
+    if (removals.length === 0) {
+      // both were saved by their cards: nothing to remove, the round is replayed
+      setEliminatedThisRound({ p1: [], p2: [] });
+      finishRoundAndAdvance({ p1: [], p2: [] }, null, {
+        rosters,
+        eliminatedPool,
+        veto: {
+          p1: veto.p1 && !saved.includes("p1"),
+          p2: veto.p2 && !saved.includes("p2"),
+        },
+      });
+      return;
+    }
+    setPendingRemovals(removals);
+    setRemovalSelection(removals[0].locked ?? []);
   }
 
   // Same round number, new boss, fresh squads. Active modifiers/affixes stay on.
@@ -2146,6 +2229,7 @@ export function useGameState() {
     setEliminatedPool({ p1: [], p2: [] });
     setFatigue({ p1: {}, p2: {} });
     setVeto({ p1: false, p2: false });
+    setVetoSaved([]);
     setImmune({ p1: [], p2: [] });
     setPlayedHistory({ p1: [], p2: [] });
     setLossPenalty({ p1: 0, p2: 0 });
@@ -2158,6 +2242,7 @@ export function useGameState() {
     setNecroSacrificed([]);
     setModifierRoll(null);
     setControlPicks({ p1: null, p2: null });
+    setControlForms({ p1: null, p2: null });
     setControlLocked({ p1: false, p2: false });
     controlLockedRef.current = { p1: false, p2: false };
     setSwapped(false);
@@ -2323,6 +2408,7 @@ export function useGameState() {
       hasControlSlot: { p1: hasControlSlot("p1"), p2: hasControlSlot("p2") },
       controlOpen: { p1: controlOpenFor("p1"), p2: controlOpenFor("p2") },
       controlPicks,
+      controlForms,
       controlLocked,
       forced: forcedPick,
     },
@@ -2337,6 +2423,7 @@ export function useGameState() {
     confirmDejaVu,
     autoResolveDejaVu,
     veto,
+    vetoSaved,
     acknowledgePreset,
     morphOptionsFor,
     chooseMorph,
@@ -2356,6 +2443,7 @@ export function useGameState() {
     displayName,
     isSquadEligible,
     isControlEligible,
+    chooseControlForm,
     toggleControlPick,
     confirmControl,
     autoResolveControl,

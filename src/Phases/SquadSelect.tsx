@@ -40,11 +40,13 @@ interface SquadSelectProps {
     hasControlSlot: Record<PlayerId, boolean>;
     controlOpen: Record<PlayerId, boolean>;
     controlPicks: Record<PlayerId, string | null>;
+    controlForms: Record<PlayerId, string | null>;
     controlLocked: Record<PlayerId, boolean>;
     forced: Record<PlayerId, string | null>;
   };
   isControlEligible: (controller: PlayerId, agentId: string) => boolean;
   onToggleControl: (controller: PlayerId, agent: Agent) => void;
+  onChooseControlForm: (controller: PlayerId, itemId: string, agentId: string) => void;
   onConfirmControl: (controller: PlayerId) => void;
   onControlTimeout: (controller: PlayerId) => void;
   bossName: string | undefined;
@@ -226,9 +228,13 @@ function ControlPanel({
   overtime,
   revived,
   selectedId,
+  formId,
   eligible,
   displayName,
+  banned,
+  morphOptions,
   onToggle,
+  onChooseForm,
   onConfirm,
 }: {
   controller: PlayerId;
@@ -239,11 +245,21 @@ function ControlPanel({
   overtime: string[];
   revived: string[];
   selectedId: string | null;
+  formId: string | null; // what the Soul Stone / Invitation given to the target becomes
   eligible: (agentId: string) => boolean;
   displayName: (p: PlayerId | null) => string;
+  banned: string[];
+  morphOptions: (itemId: string) => Agent[]; // what the item may become for the target
   onToggle: (controller: PlayerId, agent: Agent) => void;
+  onChooseForm: (controller: PlayerId, itemId: string, agentId: string) => void;
   onConfirm: (controller: PlayerId) => void;
 }) {
+  // The controller picks the form of a Soul Stone / Invitation they give away.
+  const [morphFor, setMorphFor] = useState<string | null>(null);
+  const morphItem = morphFor
+    ? targetRoster.find((a) => a.id === morphFor)
+    : undefined;
+  const needsForm = !!selectedId && isMorphItem(selectedId) && !formId;
   const targetAccent = target === "p1" ? "text-p1" : "text-p2";
   const { ref, size } = useFittedCardSize(ROSTER_COLUMNS, ROSTER_GAP, 0.075);
   return (
@@ -277,21 +293,49 @@ function ControlPanel({
                 tiers[agent.id] === 1 && !eligible(agent.id),
               )}
               selection={selectedId === agent.id ? target : "none"}
-              onClick={() => onToggle(controller, agent)}
+              onClick={() =>
+                isMorphItem(agent.id)
+                  ? eligible(agent.id) && setMorphFor(agent.id)
+                  : onToggle(controller, agent)
+              }
             />
           ))}
         </div>
       </div>
+      {selectedId && isMorphItem(selectedId) && formId && (
+        <span className="text-trim font-pixel text-[clamp(10px,0.8vw,20px)] tracking-wider text-event">
+          {MORPH_ITEMS[selectedId]?.soulStone ? "SOUL STONE" : "INVITATION"} BECOMES{" "}
+          {(
+            morphOptions(selectedId).find((a) => a.id === formId)?.name ?? formId
+          ).toUpperCase()}
+        </span>
+      )}
       <button
         onClick={() => onConfirm(controller)}
-        disabled={!selectedId}
-        className={`text-trim w-full py-4 font-pixel font-bold tracking-widest text-[clamp(12px,0.95vw,24px)] transition-colors ${selectedId
+        disabled={!selectedId || needsForm}
+        className={`text-trim w-full py-4 font-pixel font-bold tracking-widest text-[clamp(12px,0.95vw,24px)] transition-colors ${selectedId && !needsForm
           ? "bg-event text-ink hover:bg-event-hover"
           : "cursor-not-allowed border-2 border-chrome bg-chrome-fill text-lavender"
           }`}
       >
         LOCK IT IN
       </button>
+      {morphFor && morphItem && MORPH_ITEMS[morphFor] && (
+        <MorphPicker
+          item={morphItem}
+          note={`${MORPH_ITEMS[morphFor].note} You choose what it becomes for ${displayName(target)}.`}
+          options={morphOptions(morphFor)}
+          banned={banned}
+          player={controller}
+          playerName={displayName(controller)}
+          currentId={selectedId === morphFor ? (formId ?? undefined) : undefined}
+          onPick={(agentId) => {
+            onChooseForm(controller, morphFor, agentId);
+            setMorphFor(null);
+          }}
+          onClose={() => setMorphFor(null)}
+        />
+      )}
     </div>
   );
 }
@@ -658,6 +702,7 @@ export function SquadSelect({
   squadPlan,
   isControlEligible,
   onToggleControl,
+  onChooseControlForm,
   onConfirmControl,
   onControlTimeout,
   bossName,
@@ -720,9 +765,13 @@ export function SquadSelect({
         overtime={immune[target]}
         revived={effects.revivedLock[target]}
         selectedId={squadPlan.controlPicks[target]}
+        formId={squadPlan.controlForms[target]}
         eligible={(id) => isControlEligible(p, id)}
         displayName={displayName}
+        banned={banned}
+        morphOptions={(itemId) => morphOptionsFor(target, itemId)}
         onToggle={onToggleControl}
+        onChooseForm={onChooseControlForm}
         onConfirm={onConfirmControl}
       />
     );

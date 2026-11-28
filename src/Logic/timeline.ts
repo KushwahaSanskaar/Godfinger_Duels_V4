@@ -1,3 +1,4 @@
+import { resolveDraftScript } from "../Data/modes";
 import type {
   DraftQueueItem,
   InterludeKind,
@@ -33,6 +34,7 @@ export interface TimelineInput {
   cfg: ModeConfig;
   draftQueue: DraftQueueItem[];
   draftPointer: number;
+  priority: PlayerId | null; // coin-toss winner = draft role A
   rosterSizes: Record<PlayerId, number>;
   round: number;
   roundStage: RoundStage;
@@ -71,6 +73,7 @@ function draftTimeline({
   cfg,
   draftQueue,
   draftPointer,
+  priority,
   rosterSizes,
 }: TimelineInput): TimelineNode[] {
   const eventsFired = draftQueue
@@ -79,7 +82,7 @@ function draftTimeline({
   const picksPlanned: Record<PlayerId, number> = { p1: 0, p2: 0 };
   let eventsSeen = 0;
 
-  const steps = cfg.draftScript.flatMap((segment, index): DraftStep[] => {
+  const steps = resolveDraftScript(cfg.draftScript, priority).flatMap((segment, index): DraftStep[] => {
     if (segment.type === "event") {
       const done = eventsSeen++ < eventsFired;
       return [{ id: `event-${index}`, kind: "event", done }];
