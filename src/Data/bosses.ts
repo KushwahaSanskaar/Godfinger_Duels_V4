@@ -9,9 +9,9 @@ export const BOSS_POOL: Boss[] = [
   { id: "3", name: "Sacrifice - Heretic Jester" },
 ];
 
-// Each roll, the boss that came up keeps 65% of its chance and the other 35% is
+// Each roll, the boss that came up keeps ROLLED_BOSS_KEEPS% of its chance and the rest is
 // shared evenly by the rest, so a boss gets rarer the more often it appears.
-export const ROLLED_BOSS_KEEPS = 0.65;
+export const ROLLED_BOSS_KEEPS = 0.8;
 
 export type BossChances = Record<string, number>;
 
