@@ -226,11 +226,11 @@ export function rollDraftEvent(ctx: DraftEventContext): DraftEventDef | null {
   const forcedId =
     process.env.NODE_ENV === "development"
       ? (window as unknown as { forcedDraftEvent?: DraftEventId })
-        .forcedDraftEvent
+          .forcedDraftEvent
       : undefined;
   const forced = eligible.find((e) => e.id === forcedId);
   if (forced) return forced;
-  
+
   if (eligible.length === 0) return null;
   const totalWeight = eligible.reduce((sum, e) => sum + e.weight, 0);
   let roll = Math.random() * totalWeight;
