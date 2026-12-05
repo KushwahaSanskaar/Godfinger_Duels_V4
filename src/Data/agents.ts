@@ -691,7 +691,7 @@ export const AGENTS: Agent[] = [
     rarity: "Rare",
     price: 3,
   },
-  /* {                        // Sunbringer + Robin, uncomment when 3.4 drops
+  {
     id: "sunbringer",
     name: "Sunbringer",
     s_rank: true,
@@ -713,5 +713,17 @@ export const AGENTS: Agent[] = [
     faction: "Unknown Realm",
     rarity: "Rare",
     price: 3,
-  }, */
+  },
+  {
+    id: "kafka",
+    name: "Kafka",
+    s_rank: true,
+    attribute: "Electric",
+    specialty: "Anomaly",
+    atkType: "Slash",
+    atkType2: "Pierce",
+    faction: "Unknown Realm",
+    rarity: "Rare",
+    price: 3,
+  },
 ];
