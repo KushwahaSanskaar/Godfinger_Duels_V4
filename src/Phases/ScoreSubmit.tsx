@@ -203,10 +203,10 @@ function TimeEntry({
         onClick={() => onConfirmTime(player)}
         disabled={!canConfirm}
         className={`${BUTTON} flex-1 ${locked
-            ? "border-2 border-event bg-event/10 text-event"
-            : canConfirm
-              ? GOLD_BUTTON
-              : DISABLED_BUTTON
+          ? "border-2 border-event bg-event/10 text-event"
+          : canConfirm
+            ? GOLD_BUTTON
+            : DISABLED_BUTTON
           }`}
       >
         {locked ? "LOCKED IN" : "CONFIRM TIME"}
@@ -231,8 +231,8 @@ function VetoTile({
       aria-pressed={selected}
       data-testid="veto-tile"
       className={`flex flex-col items-center justify-center gap-[0.7em] border-4 font-pixel transition-colors ${selected
-          ? "border-event bg-event text-ink"
-          : "border-event bg-ink text-event hover:bg-event-plate"
+        ? "border-event bg-event text-ink"
+        : "border-event bg-ink text-event hover:bg-event-plate"
         }`}
       style={{
         width: size,
@@ -274,7 +274,6 @@ function RemovalPanel({
     (pendingRemoval.locked?.length ?? 0) > 0 ||
     pendingRemoval.pool.every(isSoulStone);
   const rules = [
-    `Pick from ${preset ? "the agents you picked" : "this round's squad"}.`,
     soulStonesFirst && "Soul Stones used this round go first.",
     pendingRemoval.veto && "Or play your Veto Card to keep everyone.",
   ].filter(Boolean);
@@ -291,10 +290,10 @@ function RemovalPanel({
             <span
               key={i}
               className={`h-[1em] w-[1em] border-2 ${usingVeto
-                  ? "border-chrome bg-transparent"
-                  : i < picked
-                    ? "border-p2 bg-p2"
-                    : "border-event bg-transparent"
+                ? "border-chrome bg-transparent"
+                : i < picked
+                  ? "border-p2 bg-p2"
+                  : "border-event bg-transparent"
                 }`}
             />
           ))}
@@ -558,7 +557,7 @@ function PlayerColumn({
       )}
 
       {/* ROSTER */}
-      <Panel className={`mx-5 mb-5 p-4 ${isRemoving ? "hidden" : ""}`}>
+      <Panel className="mx-5 mb-5 p-4">
         <div ref={rosterRef}>
           <div
             className="grid justify-center"

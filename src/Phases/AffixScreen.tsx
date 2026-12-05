@@ -152,7 +152,7 @@ function AffixCard({
         <span className="text-trim font-pixel font-bold text-bright text-[clamp(20px,1.9vw,50px)] tracking-tighter">
           {def.title.toUpperCase()}
         </span>
-        <span className="block flex-1 leading-snug text-text-primary text-[clamp(13px,1vw,24px)]">
+        <span className="flex flex-1 items-center leading-snug text-text-primary text-[clamp(15px,1.3vw,30px)]">
           {describeAffix(def, parties)}
         </span>
         {action &&
@@ -278,10 +278,10 @@ function PickPanel({
               <span
                 key={i}
                 className={`h-[1em] w-[1em] border-2 ${i < selection.length
-                    ? target === "p1"
-                      ? "border-p1 bg-p1"
-                      : "border-p2 bg-p2"
-                    : "border-event"
+                  ? target === "p1"
+                    ? "border-p1 bg-p1"
+                    : "border-p2 bg-p2"
+                  : "border-event"
                   }`}
               />
             ))}

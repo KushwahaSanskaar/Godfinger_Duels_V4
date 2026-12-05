@@ -300,8 +300,9 @@
 }
 
 
-/* ===== Phase cut-in ===== (Never thought my animation experience would be useful for this, but here we are.)
-   1400ms. Stepped frames like the other wipes (step-end + hand-placed keyframes =
+/* Phase cut-in (Never thought my animation experience would be useful for this, but here we are.) */
+
+  /* 1400ms. Stepped frames like the other wipes (step-end + hand-placed keyframes =
    an ease curve played at arcade frame rate).
    0      strike line (anticipation)
    40     back band slams in
@@ -435,7 +436,7 @@
 }
 
 /* Wipe Animation */
-/* ===== Wipe (shared by event, pick slots, boss reveal, squad slots) =====
+/* (shared by event, pick slots, boss reveal, squad slots) =====
    One slab, stepped like the cut-in: slams in, flashes on impact, holds with
    scrolling stripes, then shoots out leaving a dither trail. Percentages of
    --wipe-ms, so callers keep their own timings. Covered from 14% to 80%. */
