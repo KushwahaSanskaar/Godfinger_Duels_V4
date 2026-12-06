@@ -74,7 +74,7 @@ export const MODES: Record<"standard" | "swiftplay", ModeConfig> = {
     sharedPool: true, // both players may draft the same agent
     minRoster: 3,
     rounds: 9,
-    // AFFIX -> 1 -> 2 -> 2 -> AFFIX -> 2 -> 2 -> 2 -> AFFIX -> 2 -> 2 -> 2 -> MOD -> 2 -> 2 -> 1
+    // Standard
     interludes: {
       1: ["affix"],
       2: ["modifier"],
@@ -83,7 +83,9 @@ export const MODES: Record<"standard" | "swiftplay", ModeConfig> = {
       6: ["modifier"],
       7: ["affix", "modifier"],
     },
-    draftScript: parseDraftPattern("MOD ABBAA MOD BBAABB MOD AABBAA MOD BBAAB"),
+    draftScript: parseDraftPattern(
+      "MOD B AA B   MOD A  BB AA BB A   MOD B  AA B   MOD A  BB A B A",
+    ),
   },
   swiftplay: {
     label: "Swiftplay (7 agents)",
@@ -91,13 +93,13 @@ export const MODES: Record<"standard" | "swiftplay", ModeConfig> = {
     sharedPool: false, // players CANNOT draft the same agent
     minRoster: 3,
     rounds: 5,
-    // AFFIX -> 1 -> 2 -> 2 -> AFFIX -> 2 -> 2 -> 2 -> AFFIX -> 2 -> 1
+    // Blitz
     interludes: {
       0: ["modifier"],
       1: ["affix"],
       2: ["modifier"],
       3: ["affix"],
     },
-    draftScript: parseDraftPattern("MOD ABBAA MOD BBAABB MOD AAB"),
+    draftScript: parseDraftPattern("MOD BAAB MOD ABBA MOD ABBA BA"),
   },
 };
