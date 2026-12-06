@@ -18,7 +18,7 @@ import {
   CLASS_GROUPS,
   MODES,
   groupForSpecialty,
-  OVERTIME_STREAK_TO_WIN,
+  SUDDEN_DEATH_EXTRA_AGENTS,
   resolveDraftScript,
 } from "../Data/modes";
 import type { ModifierDef } from "../Data/Events/universalModifiers";
@@ -61,7 +61,7 @@ import {
   takeFromPool,
   type AffixOffer,
   type InterludeContext,
-  restrictionsMatter
+  restrictionsMatter,
 } from "../Logic/interludeRules";
 import { hasTime, timeSeconds } from "../Logic/timeInput";
 import {
@@ -199,13 +199,6 @@ export function useGameState() {
   });
 
   // --- Round-loop state (boss roll -> squad select -> score submit) ---
-  // Consecutive round wins inside overtime (round 10+). Resets on a loss or draw.
-  const [overtimeStreak, setOvertimeStreak] = useTracked<
-    Record<PlayerId, number>
-  >({
-    p1: 0,
-    p2: 0,
-  });
   // Who won the round currently being resolved. Held in state because the loser
   // picks agents to remove on a later render, and the match result can only be
   // decided once that removal is finished.
@@ -214,7 +207,8 @@ export function useGameState() {
   const [roundStage, setRoundStage] = useTracked<RoundStage>("boss");
   const [currentBoss, setCurrentBoss] = useTracked<Boss | null>(null);
   // Each boss's chance of being rolled; a boss gets rarer every time it comes up.
-  const [bossChances, setBossChances] = useTracked<BossChances>(initialBossChances);
+  const [bossChances, setBossChances] =
+    useTracked<BossChances>(initialBossChances);
   // Preset Teams: the team rolled after the reveal. Both players play it; the squads
   // they picked before stay in `squads` and are what the round's consequences hit.
   const [presetTeam, setPresetTeam] = useTracked<string[] | null>(null);
@@ -223,10 +217,12 @@ export function useGameState() {
     p1: [],
     p2: [],
   });
-  const [dejaVuLocked, setDejaVuLocked] = useTracked<Record<PlayerId, boolean>>({
-    p1: false,
-    p2: false,
-  });
+  const [dejaVuLocked, setDejaVuLocked] = useTracked<Record<PlayerId, boolean>>(
+    {
+      p1: false,
+      p2: false,
+    },
+  );
   const [dejaVuTeams, setDejaVuTeams] = useTracked<Record<
     PlayerId,
     string[]
@@ -708,36 +704,30 @@ export function useGameState() {
     autoFillPlayerPick("p2", SOUL_STONE_AGENT);
   }
 
-  // Each player gets their OWN random agent (never the same one as each other).
-  //  - Never an agent that player already owns.
-  //  - Shared pool (Standard): the opponent owning it is fine.
-  //  - Exclusive pool (Swiftplay / after Gatekeeper): nothing either player owns.
+  // Both players get the SAME random agent: an unbanned agent that neither of them
+  // owns yet (so it can't duplicate anything already on either roster).
   function resolveForcedRandomAgent() {
-    const owns = (p: PlayerId, id: string) =>
-      rosters[p].some((a) => a.id === id);
-    const usable = (p: PlayerId, a: Agent) =>
-      !banned.includes(a.id) &&
-      !owns(p, a.id) &&
-      (effectiveSharedPool || !owns(other(p), a.id));
+    const owned = (id: string) =>
+      rosters.p1.some((a) => a.id === id) ||
+      rosters.p2.some((a) => a.id === id);
 
-    const { p1Pick, p2Pick } = memoRoll(
+    const { pick } = memoRoll(
       `frand:${draftPointer}`,
       {
         banned,
-        shared: effectiveSharedPool,
         p1: idsOf(rosters.p1),
         p2: idsOf(rosters.p2),
       },
-      () => {
-        const first = randomFrom(pool.filter((a) => usable("p1", a)));
-        const second = randomFrom(
-          pool.filter((a) => usable("p2", a) && a.id !== first?.id),
-        );
-        return { p1Pick: first, p2Pick: second };
-      },
+      () => ({
+        pick: randomFrom(
+          pool.filter((a) => !banned.includes(a.id) && !owned(a.id)),
+        ),
+      }),
     );
-    if (p1Pick) autoFillPlayerPick("p1", p1Pick);
-    if (p2Pick) autoFillPlayerPick("p2", p2Pick);
+    if (pick) {
+      autoFillPlayerPick("p1", pick);
+      autoFillPlayerPick("p2", pick);
+    }
   }
 
   function resolveEvent() {
@@ -1229,7 +1219,11 @@ export function useGameState() {
       mainSizeOf(player),
       forcedPick[player] ? [forcedPick[player] as string] : [],
     );
-    const conv = splitInvitations(player, filled, resolveMorphs(player, filled));
+    const conv = splitInvitations(
+      player,
+      filled,
+      resolveMorphs(player, filled),
+    );
     setSquads((s) => ({ ...s, [player]: conv.squad }));
     setMorphChoices((m) => ({ ...m, [player]: conv.forms }));
     applyRosterSwaps(player, conv.swaps);
@@ -1394,13 +1388,9 @@ export function useGameState() {
 
     const loser: PlayerId = submitted.p1 ? "p2" : "p1";
     const t1 =
-      submitted.p1 && hasTime(timeInputs.p1)
-        ? timeSeconds(timeInputs.p1)
-        : 0;
+      submitted.p1 && hasTime(timeInputs.p1) ? timeSeconds(timeInputs.p1) : 0;
     const t2 =
-      submitted.p2 && hasTime(timeInputs.p2)
-        ? timeSeconds(timeInputs.p2)
-        : 0;
+      submitted.p2 && hasTime(timeInputs.p2) ? timeSeconds(timeInputs.p2) : 0;
     finalizeRound(loser, t1, t2, "timeout");
   }
 
@@ -1469,7 +1459,11 @@ export function useGameState() {
     // afterwards has lost the match, unless they hold a Veto Card: on the verge
     // of elimination it is played automatically as a lifeline (nothing is removed).
     if (
-      lossEndsMatch(rosters[loser].length, cfg.minRoster, removalCountFor(loser))
+      lossEndsMatch(
+        rosters[loser].length,
+        cfg.minRoster,
+        removalCountFor(loser),
+      )
     ) {
       if (!veto[loser]) {
         setWinner(other(loser));
@@ -1576,7 +1570,10 @@ export function useGameState() {
 
   // Returns true if the match just ended.
   function proceedAfterRound(): boolean {
-    if (round === cfg.rounds && roundWins.p1 !== roundWins.p2) {
+    // From the last regulation round on every round is a Sudden Death. If the score
+    // is level afterwards (e.g. 4-3, then the trailing player wins -> 4-4), another
+    // Sudden Death follows, and it decides the match.
+    if (round >= cfg.rounds && roundWins.p1 !== roundWins.p2) {
       setWinner(roundWins.p1 > roundWins.p2 ? "p1" : "p2");
       setPhase("gameover");
       return true;
@@ -1585,13 +1582,15 @@ export function useGameState() {
     return false;
   }
 
-  // Both players are down to the minimum roster (3 agents): nothing left to trade,
-  // so the match skips straight to the Sudden Death round (the last regulation round).
+  // Both players are down to 3 or 4 agents (minimum roster + 1): little left to
+  // trade, so the match skips straight to the Sudden Death round (the last regulation
+  // round), whichever round it is now.
   function skipsToSuddenDeath(rosters: Record<PlayerId, Agent[]>): boolean {
+    const limit = cfg.minRoster + SUDDEN_DEATH_EXTRA_AGENTS;
     return (
       round + 1 < cfg.rounds &&
-      rosters.p1.length <= cfg.minRoster &&
-      rosters.p2.length <= cfg.minRoster
+      rosters.p1.length <= limit &&
+      rosters.p2.length <= limit
     );
   }
 
@@ -1609,25 +1608,13 @@ export function useGameState() {
       return;
     }
 
-    // Safety net: a level score after regulation goes to overtime (first to
-    // OVERTIME_STREAK_TO_WIN wins in a row). Rounds are decisive, so this is rare.
-    if (round > cfg.rounds) {
-      const next: Record<PlayerId, number> = {
-        p1: roundWinner === "p1" ? overtimeStreak.p1 + 1 : 0,
-        p2: roundWinner === "p2" ? overtimeStreak.p2 + 1 : 0,
-      };
-      setOvertimeStreak(next);
-      if (next[roundWinner] >= OVERTIME_STREAK_TO_WIN) {
-        setWinner(roundWinner);
-        setPhase("gameover");
-        return;
-      }
-    }
-
     const nextGrayed: Record<PlayerId, Record<string, number>> = {
       p1: {},
       p2: {},
     };
+    // Paid Time Off: the agents each player selected are energized, so playing this
+    // round does not put them on cooldown (they can be picked again next round).
+    const energized = roundEffects.modifier?.id === "nitro-fueled";
     (["p1", "p2"] as PlayerId[]).forEach((p) => {
       nextGrayed[p] = nextCooldowns({
         rosterIds: rosters[p].map((a) => a.id),
@@ -1635,7 +1622,7 @@ export function useGameState() {
         squad: squads[p],
         eliminated: eliminated[p], // only THIS player's eliminations
         cooldownRounds: COOLDOWN_ROUNDS,
-        immune: immune[p],
+        immune: energized ? [...immune[p], ...squads[p]] : immune[p],
       });
     });
     setGrayedOut(nextGrayed);
@@ -1785,21 +1772,21 @@ export function useGameState() {
     const offer =
       ctx && leader
         ? memoRoll(
-          `affixoffer:${round}`,
-          {
-            leader,
-            exclude,
-            p1: idsOf(ctx.rosters.p1),
-            p2: idsOf(ctx.rosters.p2),
-            pool1: idsOf(ctx.eliminatedPool.p1),
-            pool2: idsOf(ctx.eliminatedPool.p2),
-            last: ctx.lastSquads,
-            winner: ctx.lastWinner,
-            immune: ctx.immune,
-            ended: ctx.round,
-          },
-          () => rollAffixOffer(ctx, leader, Math.random, exclude),
-        )
+            `affixoffer:${round}`,
+            {
+              leader,
+              exclude,
+              p1: idsOf(ctx.rosters.p1),
+              p2: idsOf(ctx.rosters.p2),
+              pool1: idsOf(ctx.eliminatedPool.p1),
+              pool2: idsOf(ctx.eliminatedPool.p2),
+              last: ctx.lastSquads,
+              winner: ctx.lastWinner,
+              immune: ctx.immune,
+              ended: ctx.round,
+            },
+            () => rollAffixOffer(ctx, leader, Math.random, exclude),
+          )
         : null;
     if (!offer) {
       startInterlude(rest, ctx);
@@ -1862,14 +1849,14 @@ export function useGameState() {
         const c = byId(contractCandidates(interludeCtx, target));
         return c.length
           ? {
-            candidates: c,
-            min: 1,
-            max: 1,
-            label: "CHOOSE 1 AGENT TO WORK OVERTIME",
-          }
+              candidates: c,
+              min: 1,
+              max: 1,
+              label: "CHOOSE 1 AGENT TO WORK OVERTIME",
+            }
           : wasted(
-            "NO EFFECT — nobody from last round is left to work overtime.",
-          );
+              "NO EFFECT — nobody from last round is left to work overtime.",
+            );
       }
       case "emergency-reinforcements":
         return {
@@ -1908,15 +1895,19 @@ export function useGameState() {
       case "frozen-assets": {
         if (!restrictionsMatter(interludeCtx, target))
           return wasted("NO EFFECT — squads already use the whole roster.");
-        const c = frozenCandidates(interludeCtx, target, Object.keys(fatigue[target]));
+        const c = frozenCandidates(
+          interludeCtx,
+          target,
+          Object.keys(fatigue[target]),
+        );
         const n = Math.min(2, c.length);
         return n
           ? {
-            candidates: c,
-            min: n,
-            max: n,
-            label: `CHOOSE ${n} AGENT${n > 1 ? "S" : ""} FROM ${displayName(target).toUpperCase()}’S ROSTER TO FREEZE`,
-          }
+              candidates: c,
+              min: n,
+              max: n,
+              label: `CHOOSE ${n} AGENT${n > 1 ? "S" : ""} FROM ${displayName(target).toUpperCase()}’S ROSTER TO FREEZE`,
+            }
           : wasted("NO EFFECT — there is nobody left to freeze.");
       }
       default:
@@ -1953,10 +1944,10 @@ export function useGameState() {
         title: def.title,
         desc: affixOffer
           ? describeAffix(def, {
-            leader: displayName(affixOffer.leader),
-            trailer: displayName(affixOffer.chooser),
-            viewer: null,
-          })
+              leader: displayName(affixOffer.leader),
+              trailer: displayName(affixOffer.chooser),
+              viewer: null,
+            })
           : "",
         polarity: def.polarity,
         target,
@@ -2043,7 +2034,9 @@ export function useGameState() {
             );
             const out: Agent[] = [];
             while (out.length < 1 && left.length) {
-              out.push(...left.splice(Math.floor(Math.random() * left.length), 1));
+              out.push(
+                ...left.splice(Math.floor(Math.random() * left.length), 1),
+              );
             }
             return out;
           },
@@ -2076,7 +2069,8 @@ export function useGameState() {
       }
       case "veto-card":
         setVeto((v) => ({ ...v, [target]: true }));
-        note = "Veto Card ready: use it instead of removing agents on your next loss.";
+        note =
+          "Veto Card ready: use it instead of removing agents on your next loss.";
         break;
       case "kamikaze":
         if (!spec?.noEffect && sel.length === 2) {
@@ -2209,7 +2203,6 @@ export function useGameState() {
     setWaveLockedCategories([]);
     setRound(1);
     setRoundWins({ p1: 0, p2: 0 });
-    setOvertimeStreak({ p1: 0, p2: 0 });
     setPendingRoundWinner(null);
     setRoundStage("boss");
     setCurrentBoss(null);
@@ -2344,11 +2337,11 @@ export function useGameState() {
     : dejaVuTeams
       ? dejaVuTeams
       : swapped
-      ? { p1: squads.p2, p2: squads.p1 }
-      : squads;
+        ? { p1: squads.p2, p2: squads.p1 }
+        : squads;
   // morph forms belong to whoever built the squad, so they swap along with it
-  const battleMorphs: Record<PlayerId, Record<string, string>> =
-    presetTeam || dejaVuTeams
+  const battleMorphs: Record<PlayerId, Record<string, string>> = presetTeam ||
+  dejaVuTeams
     ? { p1: {}, p2: {} }
     : swapped
       ? { p1: morphChoices.p2, p2: morphChoices.p1 }
@@ -2374,7 +2367,6 @@ export function useGameState() {
     waveLockedCategories,
     round,
     roundWins,
-    overtimeStreak,
     roundStage,
     currentBoss,
     squads,

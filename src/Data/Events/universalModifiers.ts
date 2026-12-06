@@ -21,7 +21,8 @@ export type ModifierId =
   | "puppeteer"
   | "mirror-match"
   | "armory-swap"
-  | "deja-vu";
+  | "deja-vu"
+  | "paid-time-off";
 
 export const SECRET_HINTS = [
   "SOMETHING UNUSUAL MIGHT HAPPEN...",
@@ -68,6 +69,14 @@ export const UNIVERSAL_MODIFIERS: ModifierDef[] = [
     secret: true,
     minEliminated: 4, // "more than 3" different Agents eliminated from both rosters
     desc: "Disregard locked-in squads. Each player must assemble a new squad from the Agents eliminated from their opponent's roster.",
+    ready: true,
+  },
+  {
+    id: "nitro-fueled",
+    title: "Nitro Fueled",
+    flair: "???",
+    secret: true,
+    desc: "Select your team. After selecting your team, these Agents become energized and will not fatigue for the next turn.",
     ready: true,
   },
 ];

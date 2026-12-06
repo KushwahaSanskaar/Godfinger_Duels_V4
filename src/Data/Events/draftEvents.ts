@@ -153,7 +153,7 @@ export const DRAFT_EVENTS: DraftEventDef[] = [
     id: "wild-draft",
     title: "Wild-Draft",
     weight: 25,
-    desc: "Instantly assigns 1 random unbanned, unpicked Agent to each player.",
+    desc: "Instantly assigns the same random unbanned, unpicked Agent to both players.",
   },
   // {
   //   id: "remote-control",

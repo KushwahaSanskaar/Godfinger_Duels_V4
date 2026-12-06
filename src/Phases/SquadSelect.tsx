@@ -11,7 +11,6 @@ import { Notice } from "../Components/Notice";
 import { Panel } from "../Components/Panel";
 import { Timer } from "../Components/Timer";
 import { HudStatusPortal } from "../Components/HudStatusPortal";
-import { OVERTIME_STREAK_TO_WIN } from "../Data/modes";
 import { SQUAD_SIZE } from "../Logic/squadRules";
 import { InfoIcon } from "../Components/Icons";
 import { Wipe } from "../Components/Wipe";
@@ -51,7 +50,6 @@ interface SquadSelectProps {
   onControlTimeout: (controller: PlayerId) => void;
   bossName: string | undefined;
   totalRounds: number;
-  overtimeStreak: Record<PlayerId, number>;
   immune: Record<PlayerId, string[]>; // Overtime Contract agents
   horizontalActive: Record<PlayerId, boolean>; // Horizontal Investment still restricting
   tiers: Record<PlayerId, Record<string, number>>; // 0 free, 1 already played, 2 cooldown / fatigue
@@ -173,12 +171,10 @@ function useFittedCardSize(columns: number, gap: number, viewportShare: number) 
 function BossBar({
   bossName,
   overtime,
-  overtimeStreak,
   displayName,
 }: {
   bossName: string | undefined;
   overtime: boolean;
-  overtimeStreak: Record<PlayerId, number>;
   displayName: (p: PlayerId | null) => string;
 }) {
   return (
@@ -200,16 +196,7 @@ function BossBar({
               className="text-trim font-pixel tracking-widest text-event"
               style={{ fontSize: TAG_SIZE }}
             >
-              OVERTIME · FIRST TO {OVERTIME_STREAK_TO_WIN} IN A ROW
-            </span>
-            <span className="text-trim font-pixel" style={{ fontSize: TAG_SIZE }}>
-              <span className="text-p1">
-                {displayName("p1").toUpperCase()} {overtimeStreak.p1}
-              </span>
-              <span className="text-lavender"> / </span>
-              <span className="text-p2">
-                {displayName("p2").toUpperCase()} {overtimeStreak.p2}
-              </span>
+              SCORE LEVEL · THIS SUDDEN DEATH DECIDES THE MATCH
             </span>
           </>
         )}
@@ -707,7 +694,6 @@ export function SquadSelect({
   onControlTimeout,
   bossName,
   totalRounds,
-  overtimeStreak,
   immune,
   horizontalActive,
   tiers,
@@ -781,7 +767,6 @@ export function SquadSelect({
       <BossBar
         bossName={bossName}
         overtime={round > totalRounds}
-        overtimeStreak={overtimeStreak}
         displayName={displayName}
       />
       <HudStatusPortal>

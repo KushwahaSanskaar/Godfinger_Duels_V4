@@ -254,7 +254,6 @@ export default function App() {
                   roundStage={game.roundStage}
                   currentBoss={game.currentBoss}
                   roundWins={game.roundWins}
-                  overtimeStreak={game.overtimeStreak}
                   totalRounds={game.cfg.rounds}
                   effects={game.roundEffects}
                   affixOffer={game.affixOffer}

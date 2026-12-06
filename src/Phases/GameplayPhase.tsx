@@ -33,7 +33,6 @@ interface GameplayPhaseProps {
   roundStage: RoundStage;
   currentBoss: Boss | null;
   roundWins: Record<PlayerId, number>;
-  overtimeStreak: Record<PlayerId, number>;
   rosters: Record<PlayerId, Agent[]>;
   eliminatedPool: Record<PlayerId, Agent[]>;
   immune: Record<PlayerId, string[]>; // Overtime Contract agents
@@ -115,7 +114,6 @@ export function GameplayPhase({
   roundStage,
   currentBoss,
   roundWins,
-  overtimeStreak,
   rosters,
   eliminatedPool,
   immune,
@@ -307,7 +305,6 @@ export function GameplayPhase({
           round={round}
           totalRounds={totalRounds}
           bossName={currentBoss?.name}
-          overtimeStreak={overtimeStreak}
           immune={immune}
           horizontalActive={horizontalActive}
           tiers={squadTiers}
@@ -345,7 +342,6 @@ export function GameplayPhase({
         round={round}
         totalRounds={totalRounds}
         bossName={currentBoss?.name}
-        overtimeStreak={overtimeStreak}
         timePenalty={effects.timePenalty}
         immune={immune}
         rosters={rosters}

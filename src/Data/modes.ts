@@ -21,13 +21,14 @@ export function groupForSpecialty(specialty: string): string {
   );
 }
 
-// Rounds are always decisive (a tie replays the round), so regulation can't end
-// level. The overtime streak is kept only as a safety net.
-export const OVERTIME_STREAK_TO_WIN = 2;
+// Sudden Death starts early once BOTH players are down to this many agents or
+// fewer (the minimum roster + 1 = 3 or 4 agents), whatever the round.
+export const SUDDEN_DEATH_EXTRA_AGENTS = 1;
 
 export function roundLabel(round: number, regulationRounds: number): string {
-  if (round > regulationRounds) return `OVERTIME - ROUND ${round}`;
-  if (round === regulationRounds) return `SUDDEN DEATH - ROUND ${round}`;
+  // The last regulation round is Sudden Death. If the score is level after it,
+  // further Sudden Death rounds follow until somebody is ahead.
+  if (round >= regulationRounds) return `SUDDEN DEATH - ROUND ${round}`;
   return `ROUND ${round}`;
 }
 

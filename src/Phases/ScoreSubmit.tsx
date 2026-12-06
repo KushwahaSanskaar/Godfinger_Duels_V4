@@ -8,7 +8,6 @@ import { Timer } from "../Components/Timer";
 import { HudStatusPortal } from "../Components/HudStatusPortal";
 import { useTurnTimer } from "../Hooks/useTurnTimer";
 import { TIMER_CONFIG } from "../Data/timers";
-import { OVERTIME_STREAK_TO_WIN } from "../Data/modes";
 import { displayForm, isMorphItem, isSoulStone } from "../Data/morphItems";
 import { hasTime } from "../Logic/timeInput";
 import { VETO_CARD_ID } from "../Logic/squadRules";
@@ -24,7 +23,6 @@ interface ScoreSubmitProps {
   timePenalty: Record<PlayerId, number>;
   immune: Record<PlayerId, string[]>; // Overtime Contract agents
   bossName: string | undefined;
-  overtimeStreak: Record<PlayerId, number>;
   rosters: Record<PlayerId, Agent[]>;
   squads: Record<PlayerId, string[]>;
   morphs: Record<PlayerId, Record<string, string>>; // Soul Stone / Invitation forms, per squad owner
@@ -110,12 +108,10 @@ function useFittedCardSize(
 function BossBar({
   bossName,
   overtime,
-  overtimeStreak,
   displayName,
 }: {
   bossName: string | undefined;
   overtime: boolean;
-  overtimeStreak: Record<PlayerId, number>;
   displayName: (p: PlayerId | null) => string;
 }) {
   return (
@@ -137,16 +133,7 @@ function BossBar({
               className="text-trim font-pixel tracking-widest text-event"
               style={{ fontSize: TAG_SIZE }}
             >
-              OVERTIME · FIRST TO {OVERTIME_STREAK_TO_WIN} IN A ROW
-            </span>
-            <span className="text-trim font-pixel" style={{ fontSize: TAG_SIZE }}>
-              <span className="text-p1">
-                {displayName("p1").toUpperCase()} {overtimeStreak.p1}
-              </span>
-              <span className="text-lavender"> / </span>
-              <span className="text-p2">
-                {displayName("p2").toUpperCase()} {overtimeStreak.p2}
-              </span>
+              SCORE LEVEL · THIS SUDDEN DEATH DECIDES THE MATCH
             </span>
           </>
         )}
@@ -592,7 +579,6 @@ export function ScoreSubmit({
   veto,
   lossPenalty,
   bossName,
-  overtimeStreak,
   timePenalty,
   immune,
   rosters,
@@ -645,7 +631,6 @@ export function ScoreSubmit({
       <BossBar
         bossName={bossName}
         overtime={round > totalRounds}
-        overtimeStreak={overtimeStreak}
         displayName={displayName}
       />
 
