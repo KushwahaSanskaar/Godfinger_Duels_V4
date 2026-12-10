@@ -20,6 +20,9 @@ interface DraftPhaseProps {
   sharedPool: boolean;
   pickRestriction: Record<PlayerId, PickRestriction | null>;
   extraBans: ExtraBanTurn[] | null;
+  burnPlayer: PlayerId | null;
+  burnChoices: Agent[]; //
+  pickSeconds: number; //
   waveLockedCategories: string[];
   gatekeeperActive: boolean;
   turnKey: string;
@@ -29,17 +32,22 @@ interface DraftPhaseProps {
   onTimeout: () => void;
   onResolveExtraBan: (agent: Agent) => void;
   onExtraBanTimeout: () => void;
+  onBurn: (player: PlayerId, agentId: string) => void;
+  onBurnTimeout: () => void;
   selectedAgent: Agent | null;
   onAgentSelect: (agent: Agent | null) => void;
 }
 
 function restrictionLabel(restriction: PickRestriction): string {
   if (restriction.kind === "a-rank") return "must pick an A-Rank Agent";
+  if (restriction.kind === "copycat")
+    return "must pick an Agent the opponent already owns";
   const specs = restriction.specialties?.join("/") ?? "";
   return `must pick a ${specs} Agent${restriction.includeBanned ? " (banned agents allowed)" : ""}`;
 }
 
 function restrictionTitle(restriction: PickRestriction): string {
+  if (restriction.kind === "copycat") return "COPYCAT";
   return restriction.kind === "a-rank" ? "A-RANK ONLY" : "SPECIALTY LOCK";
 }
 
@@ -53,6 +61,9 @@ export function DraftPhase({
   sharedPool,
   pickRestriction,
   extraBans,
+  burnPlayer,
+  burnChoices,
+  pickSeconds,
   waveLockedCategories,
   gatekeeperActive,
   turnKey,
@@ -62,20 +73,26 @@ export function DraftPhase({
   onTimeout,
   onResolveExtraBan,
   onExtraBanTimeout,
+  onBurn,
+  onBurnTimeout,
   selectedAgent,
   onAgentSelect,
 }: DraftPhaseProps) {
   const inExtraBans = !!extraBans && extraBans.length > 0;
   const pickPlayer = draftItem?.type === "pick" ? draftItem.player : undefined;
-  const isPickTurn = !activeEvent && !inExtraBans && !!pickPlayer;
+  const inBurn = !activeEvent && !inExtraBans && !!burnPlayer;
+  const isPickTurn = !activeEvent && !inExtraBans && !inBurn && !!pickPlayer;
+  // Snap Decision: this pick is on a shortened clock
+  const snapNow = isPickTurn && pickSeconds < TIMER_CONFIG.draftSeconds;
+  const clockSeconds = isPickTurn ? pickSeconds : TIMER_CONFIG.draftSeconds;
 
   // The clock restarts whenever turnKey changes (next pick, next extra ban, or an
   // event card opening/closing) and only runs on a pick or extra-ban turn.
   const timeLeft = useTurnTimer(
-    TIMER_CONFIG.draftSeconds,
+    clockSeconds,
     turnKey,
-    isPickTurn || inExtraBans,
-    inExtraBans ? onExtraBanTimeout : onTimeout,
+    isPickTurn || inExtraBans || inBurn,
+    inBurn ? onBurnTimeout : inExtraBans ? onExtraBanTimeout : onTimeout,
   );
 
   // "+" invitations let a banned agent of the right specialty be picked, so
@@ -87,8 +104,19 @@ export function DraftPhase({
 
   return (
     <div className="space-y-4">
-      {(gatekeeperActive || restrictedPlayer) && (
+      {(gatekeeperActive || restrictedPlayer || snapNow) && (
         <div className="flex gap-4">
+          {snapNow && pickPlayer && (
+            <Notice
+              className="border-event bg-[#2B2410] text-event-light"
+              title="SNAP DECISION"
+            >
+              <span className={pickPlayer === "p1" ? "text-p1" : "text-p2"}>
+                {displayName(pickPlayer).toUpperCase()}
+              </span>{" "}
+              HAS {pickSeconds} SECONDS TO PICK
+            </Notice>
+          )}
           {gatekeeperActive && (
             <Notice
               className="border-p2 bg-[#30151D] text-danger-soft"
@@ -102,7 +130,9 @@ export function DraftPhase({
               className="border-event bg-[#2B2410] text-event-light"
               title={restrictionTitle(currentRestriction)}
             >
-              <span className={restrictedPlayer === "p1" ? "text-p1" : "text-p2"}>
+              <span
+                className={restrictedPlayer === "p1" ? "text-p1" : "text-p2"}
+              >
                 {displayName(restrictedPlayer).toUpperCase()}
               </span>{" "}
               {restrictionLabel(currentRestriction).toUpperCase()}
@@ -113,14 +143,43 @@ export function DraftPhase({
 
       {activeEvent ? (
         <EventOverlay event={activeEvent} onAcknowledge={onResolveEvent} />
+      ) : inBurn && burnPlayer ? (
+        <Card className="space-y-3">
+          <HudStatusPortal>
+            <Timer timeLeft={timeLeft} total={clockSeconds} turnKey={turnKey} />
+          </HudStatusPortal>
+          <Notice
+            className="border-event bg-[#2B2410] text-event-light"
+            title="BURN NOTICE"
+          >
+            <span className={burnPlayer === "p1" ? "text-p1" : "text-p2"}>
+              {displayName(burnPlayer).toUpperCase()}
+            </span>{" "}
+            DROPS 1 DRAFTED AGENT. IT IS BANNED, THEN A REPLACEMENT IS DRAFTED.
+          </Notice>
+          <AgentPool
+            agents={burnChoices}
+            banned={[]}
+            showBanOverlay={false}
+            selection={(a) =>
+              a.id === selectedAgent?.id
+                ? burnPlayer === "p2"
+                  ? "selected-p2"
+                  : "selected-p1"
+                : "none"
+            }
+            onClick={onAgentSelect}
+            onConfirm={(a) => {
+              onBurn(burnPlayer, a.id);
+              onAgentSelect(null);
+            }}
+            confirmLabel="DROP & BAN"
+          />
+        </Card>
       ) : inExtraBans && extraBans ? (
         <Card className="space-y-3">
           <HudStatusPortal>
-            <Timer
-              timeLeft={timeLeft}
-              total={TIMER_CONFIG.draftSeconds}
-              turnKey={turnKey}
-            />
+            <Timer timeLeft={timeLeft} total={clockSeconds} turnKey={turnKey} />
           </HudStatusPortal>
           <AgentPool
             agents={pool}
@@ -148,11 +207,7 @@ export function DraftPhase({
       ) : pickPlayer ? (
         <Card className="space-y-3">
           <HudStatusPortal>
-            <Timer
-              timeLeft={timeLeft}
-              total={TIMER_CONFIG.draftSeconds}
-              turnKey={turnKey}
-            />
+            <Timer timeLeft={timeLeft} total={clockSeconds} turnKey={turnKey} />
           </HudStatusPortal>
           <AgentPool
             agents={pool}
@@ -162,6 +217,14 @@ export function DraftPhase({
               const ownedByCurrentPlayer = rosters[pickPlayer].some(
                 (agent) => agent.id === a.id,
               );
+              if (currentRestriction?.kind === "copycat") {
+                // only an agent the opponent owns (and you don't) can be picked
+                const opp = pickPlayer === "p1" ? "p2" : "p1";
+                return !(
+                  rosters[opp].some((agent) => agent.id === a.id) &&
+                  !ownedByCurrentPlayer
+                );
+              }
               const baseUnavailable = sharedPool
                 ? ownedByCurrentPlayer
                 : rosters.p1.some((agent) => agent.id === a.id) ||

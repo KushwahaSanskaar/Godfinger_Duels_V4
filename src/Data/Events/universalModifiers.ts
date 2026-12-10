@@ -22,7 +22,7 @@ export type ModifierId =
   | "mirror-match"
   | "armory-swap"
   | "deja-vu"
-  | "paid-time-off"
+  | "nitro-fueled"
   | "reformatting"
   | "frozen-in-time";
 
@@ -74,8 +74,8 @@ export const UNIVERSAL_MODIFIERS: ModifierDef[] = [
     ready: true,
   },
   {
-    id: "paid-time-off",
-    title: "Paid Time Off",
+    id: "nitro-fueled",
+    title: "Nitro Fueled",
     flair: "???",
     secret: true,
     desc: "Select your team. After selecting your team, these Agents become energized and will not fatigue for the next 1 turn.",

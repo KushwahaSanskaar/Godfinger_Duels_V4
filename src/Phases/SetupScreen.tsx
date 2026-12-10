@@ -20,7 +20,13 @@ const MODE_DETAILS: Record<Mode, { title: string; tag: string }> = {
 const U = (n: number) => `calc(var(--setup-unit)*${n})`;
 const HEADING = "clamp(14px, 1.2vw, 30px)";
 
-function SectionHeading({ index, children }: { index: string; children: ReactNode }) {
+function SectionHeading({
+  index,
+  children,
+}: {
+  index: string;
+  children: ReactNode;
+}) {
   return (
     <h2
       className="text-trim mb-[calc(var(--setup-unit)*1.1)] font-pixel font-bold tracking-widest text-white"
@@ -33,7 +39,13 @@ function SectionHeading({ index, children }: { index: string; children: ReactNod
   );
 }
 
-function Chip({ children, selected }: { children: ReactNode; selected: boolean }) {
+function Chip({
+  children,
+  selected,
+}: {
+  children: ReactNode;
+  selected: boolean;
+}) {
   return (
     <span
       className={`text-trim border-2 px-[0.8em] py-[0.5em] font-pixel tracking-widest ${selected ? "border-event/60 text-event-light" : "border-chrome-strong text-lavender-light"}`}
@@ -73,9 +85,6 @@ export function SetupScreen({
       </Panel>
 
       <section aria-labelledby="setup-mode-heading">
-        <div id="setup-mode-heading">
-          <SectionHeading index="01">MODE</SectionHeading>
-        </div>
         <div className="grid grid-cols-1 gap-[calc(var(--setup-unit)*0.85)] md:grid-cols-2">
           {(Object.keys(MODES) as Mode[]).map((key) => {
             const selected = mode === key;
@@ -122,7 +131,9 @@ export function SetupScreen({
                   {details.title}
                 </strong>
                 <div className="flex flex-wrap gap-[calc(var(--setup-unit)*0.5)]">
-                  <Chip selected={selected}>{config.picksPerPlayer} AGENTS EACH</Chip>
+                  <Chip selected={selected}>
+                    {config.picksPerPlayer} AGENTS EACH
+                  </Chip>
                   <Chip selected={selected}>{config.rounds} ROUNDS</Chip>
                   <Chip selected={selected}>
                     {config.sharedPool ? "SHARED PICKS" : "EXCLUSIVE PICKS"}
@@ -135,9 +146,6 @@ export function SetupScreen({
       </section>
 
       <section aria-labelledby="setup-players-heading">
-        <div id="setup-players-heading">
-          <SectionHeading index="02">PLAYERS</SectionHeading>
-        </div>
         <div className="grid grid-cols-1 items-stretch gap-[calc(var(--setup-unit)*0.85)] md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
           {(["p1", "p2"] as PlayerId[]).map((player) => {
             const isP1 = player === "p1";

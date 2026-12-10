@@ -1,5 +1,5 @@
 import type { Agent, Mode, PlayerId } from "../../types";
-import { MORPH_ITEMS, SOUL_STONE_AGENT } from "../morphItems";
+import { MORPH_ITEMS, SOUL_STONE_AGENT, isMorphItem } from "../morphItems";
 
 export { SOUL_STONE_AGENT };
 
@@ -21,6 +21,9 @@ export type DraftEventId =
   | "stun-invitation-plus"
   | "gatekeeper"
   | "wild-draft"
+  | "burn-notice"
+  | "copycat"
+  | "snap-decision"
   | "remote-control";
 
 export interface DraftEventDef {
@@ -164,6 +167,24 @@ export const DRAFT_EVENTS: DraftEventDef[] = [
     weight: 25,
     desc: "Instantly assigns the same random unbanned, unpicked Agent to both players.",
   },
+  {
+    id: "burn-notice",
+    title: "Burn Notice",
+    weight: 5,
+    desc: "Each player selects 1 drafted Agent, which gets dropped and banned, and drafts a replacement right away.",
+  },
+  {
+    id: "copycat",
+    title: "Copycat",
+    weight: 5,
+    desc: "Each player's next pick must be an Agent the opponent already owns.",
+  },
+  {
+    id: "snap-decision",
+    title: "Snap Decision",
+    weight: 5,
+    desc: "Both players' next 2 picks have a 10 second timer instead of 45.",
+  },
   // {
   //   id: "remote-control",
   //   title: "Remote Control",
@@ -190,7 +211,11 @@ export interface DraftEventContext {
   pool: Agent[];
   gatekeeperActive: boolean;
   firedEventIds: DraftEventId[];
+  rosters: Record<PlayerId, Agent[]>;
 }
+
+// Agents on a roster that are real, draftable agents (not Soul Stones / Invitations).
+const realAgents = (list: Agent[]) => list.filter((a) => !isMorphItem(a.id));
 
 export function isDraftEventEligible(
   event: DraftEventDef,
@@ -226,6 +251,28 @@ export function isDraftEventEligible(
     if (!hasEligible) return false;
   }
 
+  // Burn Notice: both players need a real drafted agent to drop.
+  if (event.id === "burn-notice") {
+    if (
+      realAgents(ctx.rosters.p1).length === 0 ||
+      realAgents(ctx.rosters.p2).length === 0
+    )
+      return false;
+  }
+
+  // Copycat: only when each player owns something the other doesn't, i.e. both have a
+  // different agent to copy. (With an exclusive pool, e.g. Blitz or after Gatekeeper,
+  // rosters never overlap, so this holds as soon as both players have an agent.)
+  if (event.id === "copycat") {
+    const hasSomethingToCopy = (p: PlayerId) => {
+      const opp: PlayerId = p === "p1" ? "p2" : "p1";
+      return realAgents(ctx.rosters[opp]).some(
+        (a) => !ctx.rosters[p].some((own) => own.id === a.id),
+      );
+    };
+    if (!hasSomethingToCopy("p1") || !hasSomethingToCopy("p2")) return false;
+  }
+
   if (event.id === "wild-draft") {
     const hasAny = ctx.pool.some((a) => !ctx.banned.includes(a.id));
     if (!hasAny) return false;
@@ -256,8 +303,11 @@ export function rollDraftEvent(ctx: DraftEventContext): DraftEventDef | null {
   return eligible[eligible.length - 1];
 }
 
+// Snap Decision: how many of each player's next picks are rushed.
+export const SNAP_DECISION_PICKS = 2;
+
 export interface PickRestriction {
-  kind: "a-rank" | "specialty";
+  kind: "a-rank" | "specialty" | "copycat"; // copycat: must be an agent the opponent owns
   specialties?: string[];
   includeBanned?: boolean;
   picksRemaining: number;

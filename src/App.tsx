@@ -193,6 +193,11 @@ export default function App() {
                         sharedPool={game.effectiveSharedPool}
                         pickRestriction={game.pickRestriction}
                         extraBans={game.extraBans}
+                        burnPlayer={game.burnTurns?.[0] ?? null}
+                        burnChoices={
+                          game.burnTurns ? game.burnChoices(game.burnTurns[0]) : []
+                        }
+                        pickSeconds={game.pickSeconds}
                         waveLockedCategories={game.waveLockedCategories}
                         gatekeeperActive={game.gatekeeperActive}
                         turnKey={game.draftTurnKey}
@@ -204,6 +209,8 @@ export default function App() {
                         onTimeout={game.autoResolveDraft}
                         onResolveExtraBan={game.resolveExtraBan}
                         onExtraBanTimeout={game.autoResolveExtraBan}
+                        onBurn={game.burnAgent}
+                        onBurnTimeout={game.autoResolveBurn}
                         selectedAgent={pendingDraftAgent}
                         onAgentSelect={setPendingDraftAgent}
                       />

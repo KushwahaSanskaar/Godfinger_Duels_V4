@@ -70,8 +70,10 @@ import {
   DraftEventDef,
   ExtraBanTurn,
   PickRestriction,
+  SNAP_DECISION_PICKS,
   rollDraftEvent,
 } from "../Data/Events/draftEvents";
+import { TIMER_CONFIG } from "../Data/timers";
 import {
   MORPH_ITEMS,
   SOUL_STONE_AGENT,
@@ -190,6 +192,14 @@ export function useGameState() {
     Record<PlayerId, PickRestriction | null>
   >({ p1: null, p2: null });
   const [extraBans, setExtraBans] = useTracked<ExtraBanTurn[] | null>(null);
+  // Burn Notice: the players who still have to drop one of their drafted agents; the
+  // first one in the list is on the clock.
+  const [burnTurns, setBurnTurns] = useTracked<PlayerId[] | null>(null);
+  // Snap Decision: how many of each player's next picks are on the short clock.
+  const [snapPicks, setSnapPicks] = useTracked<Record<PlayerId, number>>({
+    p1: 0,
+    p2: 0,
+  });
   const [waveLockedCategories, setWaveLockedCategories] = useTracked<string[]>(
     [],
   );
@@ -388,11 +398,16 @@ export function useGameState() {
       : other(priority)
     : null;
   const draftItem = draftQueue[draftPointer];
+  // Seconds on the clock for the current pick: Snap Decision shortens a player's next picks.
+  const pickSeconds =
+    draftItem?.type === "pick" && draftItem.player && snapPicks[draftItem.player] > 0
+      ? TIMER_CONFIG.snapDecisionSeconds
+      : TIMER_CONFIG.draftSeconds;
   const pendingRemoval: PendingRemoval | null = pendingRemovals[0] ?? null;
 
   // Identifies the current draft turn for the on-screen clock. It changes on every
   // pick, every extra ban and when an event card opens/closes.
-  const draftTurnKey = `${draftPointer}:${extraBans?.length ?? 0}:${activeDraftEvent ? "event" : "turn"}`;
+  const draftTurnKey = `${draftPointer}:${extraBans?.length ?? 0}:${burnTurns?.length ?? 0}:${activeDraftEvent ? "event" : "turn"}`;
 
   // "Resolve each turn once." A click and a timeout can both fire from the SAME
   // render (e.g. you pick at the exact second the clock hits 0). Both would see
@@ -569,9 +584,11 @@ export function useGameState() {
         banned,
         gatekeeperActive,
         firedEventIds: draftEventLog.map((e) => e.id),
+        p1: rosters.p1.map((a) => a.id), // eligibility depends on who owns what
+        p2: rosters.p2.map((a) => a.id),
       };
       const event = memoRoll(`devent:${i}`, eventInputs, () =>
-        rollDraftEvent({ ...eventInputs, pool }),
+        rollDraftEvent({ ...eventInputs, pool, rosters }),
       );
       if (event) {
         setActiveDraftEvent(event);
@@ -610,6 +627,9 @@ export function useGameState() {
   // pick and a timeout auto-pick go through it.
   function canPick(p: PlayerId, a: Agent, r: PickRestriction | null): boolean {
     const owned = (pl: PlayerId) => rosters[pl].some((x) => x.id === a.id);
+    // Copycat: the pick must be an agent the opponent already owns (and you don't).
+    // This is allowed even in an exclusive pool: it is the one way to share an agent.
+    if (r?.kind === "copycat") return owned(other(p)) && !owned(p);
     // can never take an agent you already have; with an exclusive pool, nor one the opponent has
     if (effectiveSharedPool ? owned(p) : owned("p1") || owned("p2"))
       return false;
@@ -644,6 +664,8 @@ export function useGameState() {
     if (!claimTurn(`pick:${draftPointer}`)) return;
 
     setRosters((r) => ({ ...r, [p]: [...r[p], agent] }));
+    // Snap Decision: one of this player's rushed picks is used up
+    if (snapPicks[p] > 0) setSnapPicks((s) => ({ ...s, [p]: s[p] - 1 }));
 
     if (raw) {
       // a restriction that had to be waived is simply used up
@@ -805,6 +827,34 @@ export function useGameState() {
         advanceDraft();
         return;
       }
+      case "burn-notice": {
+        // Both players drop one drafted agent (the next scheduled player first), then
+        // each drafts a replacement. See burnAgent().
+        const first = peekNextScheduledPlayer();
+        setBurnTurns([first, other(first)]);
+        return; // the burn sub-sequence takes over; the draft resumes when it is done
+      }
+      case "copycat": {
+        // Each player's NEXT pick must be an agent the opponent already owns.
+        setPickRestriction({
+          p1: hasUpcomingPick("p1")
+            ? { kind: "copycat", picksRemaining: 1 }
+            : null,
+          p2: hasUpcomingPick("p2")
+            ? { kind: "copycat", picksRemaining: 1 }
+            : null,
+        });
+        advanceDraft();
+        return;
+      }
+      case "snap-decision": {
+        setSnapPicks({
+          p1: hasUpcomingPick("p1") ? SNAP_DECISION_PICKS : 0,
+          p2: hasUpcomingPick("p2") ? SNAP_DECISION_PICKS : 0,
+        });
+        advanceDraft();
+        return;
+      }
       default: {
         // Invitations: each player gets the item in place of their next pick. What it
         // becomes is chosen later, when it is put in a squad.
@@ -817,6 +867,46 @@ export function useGameState() {
         return;
       }
     }
+  }
+
+  // ----- Burn Notice -----
+
+  // The agents a player may drop: their real drafted agents (not Soul Stones / Invitations).
+  function burnChoices(p: PlayerId): Agent[] {
+    return rosters[p].filter((a) => !isMorphItem(a.id));
+  }
+
+  // `player` drops `agentId`: it leaves their roster and is banned. Once both players
+  // have dropped, each one gets a replacement pick right away (queue: first, second).
+  function burnAgent(player: PlayerId, agentId: string) {
+    if (!burnTurns || burnTurns[0] !== player) return;
+    if (!burnChoices(player).some((a) => a.id === agentId)) return;
+    if (!claimTurn(`burn:${draftPointer}:${burnTurns.length}`)) return;
+
+    setRosters((r) => ({ ...r, [player]: r[player].filter((a) => a.id !== agentId) }));
+    setBanned((b) => (b.includes(agentId) ? b : [...b, agentId]));
+
+    const rest = burnTurns.slice(1);
+    if (rest.length > 0) {
+      setBurnTurns(rest);
+      return;
+    }
+    // everyone has dropped: two replacement picks go in right after this event
+    setBurnTurns(null);
+    const order: PlayerId[] = [other(player), player]; // whoever dropped first picks first
+    setDraftQueue((q) => [
+      ...q.slice(0, draftPointer + 1),
+      ...order.map((p) => ({ type: "pick" as const, player: p })),
+      ...q.slice(draftPointer + 1),
+    ]);
+    setDraftPointer(draftPointer + 1); // straight onto the first replacement pick
+  }
+
+  function autoResolveBurn() {
+    if (!burnTurns) return;
+    const player = burnTurns[0];
+    const pick = randomFrom(burnChoices(player));
+    if (pick) burnAgent(player, pick.id);
   }
 
   // ----- Extra ban sub-sequence (Ban Wave / Ban 2x / Ban 1x) -----
@@ -2304,6 +2394,8 @@ export function useGameState() {
     setGatekeeperActive(false);
     setPickRestriction({ p1: null, p2: null });
     setExtraBans(null);
+    setBurnTurns(null);
+    setSnapPicks({ p1: 0, p2: 0 });
     setWaveLockedCategories([]);
     setRound(1);
     setRoundWins({ p1: 0, p2: 0 });
@@ -2470,6 +2562,12 @@ export function useGameState() {
     gatekeeperActive,
     pickRestriction: effectivePickRestriction, // what the UI should enforce for the current pick
     extraBans,
+    burnTurns,
+    burnChoices,
+    burnAgent,
+    autoResolveBurn,
+    pickSeconds,
+    snapPicks,
     waveLockedCategories,
     round,
     roundWins,
