@@ -40,7 +40,9 @@ import {
   isSquadPickAllowed,
   lossEndsMatch,
   nextCooldowns,
+  SQUAD_SIZE,
   removalPlan,
+  reorderSquad,
   sanitizeSquad,
 } from "../Logic/squadRules";
 import {
@@ -50,7 +52,7 @@ import {
   frozenCandidates,
   kamikazeApplies,
   kamikazeCandidates,
-  leaderOf,
+  leaderByAgents,
   ownRevivable,
   rollAffixOffer,
   rollModifier,
@@ -341,6 +343,23 @@ export function useGameState() {
   });
   // Armory Swap: after both squads are confirmed, each player plays the other's.
   const [swapped, setSwapped] = useTracked(false);
+  // Frozen in Time: set when a round with that modifier is decided, used (and cleared)
+  // when the NEXT round's squad stage begins.
+  //  winner       = who won the frozen round (their exact team plays again)
+  //  winnerSquad  = that team, winnerForms = what its Soul Stones / Invitations became
+  //  loserKeep    = the loser's agents from that squad who survived the removal
+  const [frozenCarry, setFrozenCarry] = useTracked<{
+    winner: PlayerId;
+    winnerSquad: string[];
+    winnerForms: Record<string, string>;
+    loserKeep: string[];
+  } | null>(null);
+  // What Frozen in Time actually did to this round's squads (shown as a hint).
+  const [frozenInfo, setFrozenInfo] = useTracked<{
+    winner: PlayerId;
+    winnerKept: string[]; // the winner's agents carried over (3 = the whole team)
+    kept: string[]; // the loser's agents carried over
+  } | null>(null);
   // Tunnel Vision: the random agent each player is forced to bring (can't be removed).
   const [forcedPick, setForcedPick] = useTracked<
     Record<PlayerId, string | null>
@@ -887,6 +906,15 @@ export function useGameState() {
         return;
       }
     }
+    if (roundEffects.modifier?.id === "reformatting") {
+      // Both locked-in squads keep their agents but get a new random ORDER.
+      const order = memoRoll(
+        `reformat:${round}:${roundAttempt}`,
+        { p1: squads.p1, p2: squads.p2 },
+        () => ({ p1: reorderSquad(squads.p1), p2: reorderSquad(squads.p2) }),
+      );
+      if (squads.p1.length > 0 || squads.p2.length > 0) setSquads(order);
+    }
     beginScore();
   }
 
@@ -1000,7 +1028,64 @@ export function useGameState() {
       setSquads(forced);
       setForcedPick({ p1: forced.p1[0] ?? null, p2: forced.p2[0] ?? null });
     }
+
+    // Frozen in Time (from the previous round): each player carries over the agents of
+    // that round's team who are still on their roster. The winner normally keeps all 3
+    // (locked in); if Kamikaze took 2 of them in between, the 1 left is locked in and
+    // they pick 2 new ones. The loser keeps their surviving agent(s) and picks the
+    // rest. A carried over agent can't be swapped out. Skipped when
+    // this round already forces/controls a squad slot (Tunnel Vision, Puppeteer, Mind
+    // Control), because the two rules would fight over the same slots.
+    setFrozenInfo(null);
+    let bothPreLocked = false;
+    if (
+      frozenCarry &&
+      mod !== "tunnel-vision" &&
+      mod !== "puppeteer" &&
+      roundEffects.affix?.id !== "mind-control"
+    ) {
+      const { winner, winnerSquad, winnerForms, loserKeep } = frozenCarry;
+      const loser = other(winner);
+      const has = (p: PlayerId, id: string) =>
+        rosters[p].some((a) => a.id === id);
+      // Only agents still on the roster can be carried over (Kamikaze may have taken some).
+      const winnerKeep = winnerSquad.filter((id) => has(winner, id));
+      const loserKept = loserKeep.filter((id) => has(loser, id));
+
+      const lockedNow = { p1: false, p2: false };
+      const nextSquads = { p1: [] as string[], p2: [] as string[] };
+      const carry = (p: PlayerId, keep: string[]) => {
+        if (keep.length >= SQUAD_SIZE) {
+          // the whole team carries over: nothing left to choose
+          nextSquads[p] = keep.slice(0, SQUAD_SIZE);
+          lockedNow[p] = true;
+        } else if (keep.length > 0) {
+          // part of the team carries over: it is locked in, the rest is picked as usual
+          nextSquads[p] = keep;
+          setForcedPick((f) => ({ ...f, [p]: keep[0] }));
+        }
+      };
+      carry(winner, winnerKeep);
+      carry(loser, loserKept);
+      if (winnerKeep.length > 0)
+        setMorphChoices((m) => ({
+          ...m,
+          [winner]: Object.fromEntries(
+            Object.entries(winnerForms).filter(([id]) =>
+              winnerKeep.includes(id),
+            ),
+          ),
+        }));
+      setSquads(nextSquads);
+      lockedSquadRef.current = lockedNow;
+      setSquadsConfirmed({ ...lockedNow });
+      bothPreLocked = lockedNow.p1 && lockedNow.p2;
+      setFrozenInfo({ winner, winnerKept: winnerKeep, kept: loserKept });
+    }
+    setFrozenCarry(null);
+
     setRoundStage("squad");
+    if (bothPreLocked) startBattle(); // nobody has anything left to choose
   }
 
   // ----- Squad select -----
@@ -1612,9 +1697,12 @@ export function useGameState() {
       p1: {},
       p2: {},
     };
-    // Paid Time Off: the agents each player selected are energized, so playing this
+    // Nitro Fueled: the agents each player selected are energized, so playing this
     // round does not put them on cooldown (they can be picked again next round).
-    const energized = roundEffects.modifier?.id === "nitro-fueled";
+    // Frozen in Time needs the same: the teams that fought must be playable again.
+    const energized =
+      roundEffects.modifier?.id === "nitro-fueled" ||
+      roundEffects.modifier?.id === "frozen-in-time";
     (["p1", "p2"] as PlayerId[]).forEach((p) => {
       nextGrayed[p] = nextCooldowns({
         rosterIds: rosters[p].map((a) => a.id),
@@ -1626,6 +1714,21 @@ export function useGameState() {
       });
     });
     setGrayedOut(nextGrayed);
+    // Frozen in Time: next round the winner replays this exact team and the loser keeps
+    // the agents of theirs that survived the removal (normally exactly one).
+    if (roundEffects.modifier?.id === "frozen-in-time") {
+      const loser = other(roundWinner);
+      setFrozenCarry({
+        winner: roundWinner,
+        winnerSquad: [...squads[roundWinner]],
+        winnerForms: { ...morphChoices[roundWinner] },
+        loserKeep: squads[loser].filter((id) =>
+          projected.rosters[loser].some((a) => a.id === id),
+        ),
+      });
+    } else {
+      setFrozenCarry(null);
+    }
     // Overworked fatigue ticks down once per decided round.
     setFatigue((f) => {
       const tick = (m: Record<string, number>) =>
@@ -1766,8 +1869,9 @@ export function useGameState() {
       return;
     }
 
-    // affix: the leader gets the negative, the loser chooses. No leader, no affix.
-    const leader = leaderOf(roundWins);
+    // affix: the player with MORE agents is the leader and gets the negative; the
+    // player with fewer agents chooses. Level on agents = no leader = no affix.
+    const leader = ctx ? leaderByAgents(ctx.rosters) : null;
     const exclude = rest.includes("modifier") ? ["mind-control"] : [];
     const offer =
       ctx && leader
@@ -2223,6 +2327,8 @@ export function useGameState() {
     setFatigue({ p1: {}, p2: {} });
     setVeto({ p1: false, p2: false });
     setVetoSaved([]);
+    setFrozenCarry(null);
+    setFrozenInfo(null);
     setImmune({ p1: [], p2: [] });
     setPlayedHistory({ p1: [], p2: [] });
     setLossPenalty({ p1: 0, p2: 0 });
@@ -2403,6 +2509,7 @@ export function useGameState() {
       controlForms,
       controlLocked,
       forced: forcedPick,
+      frozen: frozenInfo,
     },
     battleSquads, // what each player actually plays (swapped under Armory Swap)
     morphChoices,

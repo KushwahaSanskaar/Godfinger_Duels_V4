@@ -42,6 +42,7 @@ interface SquadSelectProps {
     controlForms: Record<PlayerId, string | null>;
     controlLocked: Record<PlayerId, boolean>;
     forced: Record<PlayerId, string | null>;
+    frozen: { winner: PlayerId; winnerKept: string[]; kept: string[] } | null;
   };
   isControlEligible: (controller: PlayerId, agentId: string) => boolean;
   onToggleControl: (controller: PlayerId, agent: Agent) => void;
@@ -723,8 +724,19 @@ export function SquadSelect({
   const mc = effects.affix?.id === "mind-control" ? effects.affix.target : null;
   const otherName = (p: PlayerId) =>
     displayName(p === "p1" ? "p2" : "p1").toUpperCase();
-  const hint =
-    mod === "tunnel-vision"
+  const frozen = squadPlan.frozen;
+  const hint = frozen
+    ? {
+      title: "FROZEN IN TIME",
+      body: `${displayName(frozen.winner).toUpperCase()} ${
+        frozen.winnerKept.length >= 3
+          ? "REPLAYS THEIR WINNING TEAM"
+          : `KEEPS ${frozen.winnerKept.length} AGENT${frozen.winnerKept.length === 1 ? "" : "S"} AND PICKS THE REST`
+      } · ${displayName(frozen.winner === "p1" ? "p2" : "p1").toUpperCase()} KEEPS ${
+        frozen.kept.length
+      } AGENT${frozen.kept.length === 1 ? "" : "S"} AND PICKS THE REST`,
+    }
+    : mod === "tunnel-vision"
       ? {
         title: "TUNNEL VISION",
         body: "1 AGENT IS FORCED ON EACH SQUAD",

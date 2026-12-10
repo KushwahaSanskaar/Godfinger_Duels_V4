@@ -17,6 +17,7 @@ interface ScoreSubmitProps {
   round: number;
   totalRounds: number;
   swapped: boolean;
+  reformatted: boolean; // Reformatting: both squads' order was just shuffled
   preset: boolean;
   veto: Record<PlayerId, boolean>; // who holds a Veto Card
   lossPenalty: Record<PlayerId, number>; // Emergency Reinforcements: a loss costs this many (0 = normal)
@@ -344,6 +345,7 @@ function PlayerColumn({
   roster,
   pool,
   swapped,
+  reformatted,
   preset,
   hasVeto,
   lossCost,
@@ -365,6 +367,7 @@ function PlayerColumn({
   roster: Agent[];
   pool: Agent[]; // everything a squad can hold: the pool plus both rosters (Preset Teams, Armory Swap, Soul Stones)
   swapped: boolean; // Armory Swap: this player is playing the OTHER squad
+  reformatted: boolean; // Reformatting: this squad's order was shuffled
   preset: boolean; // Preset Teams: the removal pool is the squad they PICKED
   hasVeto: boolean;
   lossCost: number; // agents this player loses on a loss, if not the normal 2
@@ -430,8 +433,17 @@ function PlayerColumn({
         {name}
       </div>
 
-      {(swapped || penalty > 0) && (
+      {(swapped || reformatted || penalty > 0) && (
         <div className="flex flex-col gap-3 px-5 pt-2">
+          {reformatted && (
+            <Notice
+              className="border-event bg-event-plate text-event-light"
+              title="REFORMATTING"
+              icon="◆"
+            >
+              Team order was shuffled
+            </Notice>
+          )}
           {swapped && (
             <Notice
               className="border-event bg-event-plate text-event-light"
@@ -575,6 +587,7 @@ export function ScoreSubmit({
   round,
   totalRounds,
   swapped,
+  reformatted,
   preset,
   veto,
   lossPenalty,
@@ -642,6 +655,7 @@ export function ScoreSubmit({
             roster={rosters[player]}
             pool={squadLookup}
             swapped={swapped}
+            reformatted={reformatted}
             preset={preset}
             hasVeto={veto[player]}
             lossCost={lossPenalty[player]}

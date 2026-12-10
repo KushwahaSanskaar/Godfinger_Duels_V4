@@ -22,7 +22,9 @@ export type ModifierId =
   | "mirror-match"
   | "armory-swap"
   | "deja-vu"
-  | "paid-time-off";
+  | "paid-time-off"
+  | "reformatting"
+  | "frozen-in-time";
 
 export const SECRET_HINTS = [
   "SOMETHING UNUSUAL MIGHT HAPPEN...",
@@ -72,11 +74,27 @@ export const UNIVERSAL_MODIFIERS: ModifierDef[] = [
     ready: true,
   },
   {
-    id: "nitro-fueled",
-    title: "Nitro Fueled",
+    id: "paid-time-off",
+    title: "Paid Time Off",
     flair: "???",
     secret: true,
-    desc: "Select your team. After selecting your team, these Agents become energized and will not fatigue for the next turn.",
+    desc: "Select your team. After selecting your team, these Agents become energized and will not fatigue for the next 1 turn.",
+    ready: true,
+  },
+  {
+    id: "reformatting",
+    title: "Reformatting",
+    flair: "???",
+    secret: true,
+    desc: "Select your team. After selecting your team, randomly exchange the order of Agents in each player's current team.",
+    ready: true,
+  },
+  {
+    id: "frozen-in-time",
+    title: "Frozen in Time",
+    flair: "???",
+    secret: true,
+    desc: "Select your team and do combat as usual. Both players must use the same Agents for the following fight. (The winning player must use the exact same team; the losing player must use the remaining Agent and picks 2 new ones to go with it next round.)",
     ready: true,
   },
 ];

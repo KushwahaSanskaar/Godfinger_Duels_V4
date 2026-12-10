@@ -1,5 +1,5 @@
-// Affixes: after a round, the player who is LOSING chooses between one positive
-// affix for themselves or one negative affix for the player who is LEADING.
+// Affixes: after a round, the player with FEWER agents chooses between one positive
+// affix for themselves or one negative affix for the player with MORE agents (the leader).
 // `ready` marks the ones whose rules are implemented; the roll only uses those.
 
 export type AffixId =

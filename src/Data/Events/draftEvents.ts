@@ -38,6 +38,15 @@ export interface DraftEventDef {
 // regardless of this flag).
 export const ALLOW_REPEAT_DRAFT_EVENTS = true;
 
+// TOGGLE: cap how many times ONE event may fire in a whole match (draft).
+// `true`  -> every event can fire at most MAX_TIMES_PER_EVENT times; once an
+//            event has hit the cap it is removed from the pool for the rest of
+//            the draft, and the remaining events share its weight.
+// `false` -> no cap (events are purely weight / luck driven, as before).
+// (ALLOW_REPEAT_DRAFT_EVENTS = false is stricter: that is a cap of 1.)
+export const LIMIT_DRAFT_EVENTS_PER_MATCH = true;
+export const MAX_TIMES_PER_EVENT = 2;
+
 export const DRAFT_EVENTS: DraftEventDef[] = [
   {
     id: "ban-wave",
@@ -190,6 +199,12 @@ export function isDraftEventEligible(
   if (event.standardOnly && ctx.mode !== "standard") return false;
   if (event.oncePerDraft && ctx.firedEventIds.includes(event.id)) return false;
   if (!ALLOW_REPEAT_DRAFT_EVENTS && ctx.firedEventIds.includes(event.id))
+    return false;
+  if (
+    LIMIT_DRAFT_EVENTS_PER_MATCH &&
+    ctx.firedEventIds.filter((id) => id === event.id).length >=
+      MAX_TIMES_PER_EVENT
+  )
     return false;
 
   if (event.id === "gatekeeper" && ctx.gatekeeperActive) return false;

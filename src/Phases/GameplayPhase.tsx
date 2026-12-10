@@ -71,6 +71,7 @@ interface GameplayPhaseProps {
     controlForms: Record<PlayerId, string | null>;
     controlLocked: Record<PlayerId, boolean>;
     forced: Record<PlayerId, string | null>;
+    frozen: { winner: PlayerId; winnerKept: string[]; kept: string[] } | null;
   };
   battleSquads: Record<PlayerId, string[]>;
   morphChoices: Record<PlayerId, Record<string, string>>;
@@ -348,6 +349,7 @@ export function GameplayPhase({
         squads={battleSquads}
         morphs={battleMorphs}
         swapped={effects.modifier?.id === "armory-swap"}
+        reformatted={effects.modifier?.id === "reformatting"}
         preset={
           effects.modifier?.id === "mirror-match" ||
           effects.modifier?.id === "deja-vu" ||

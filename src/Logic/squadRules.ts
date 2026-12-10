@@ -178,6 +178,22 @@ export function removalPlan(args: {
   return { pool, locked };
 }
 
+// Reformatting: a random new ORDER for a squad (the same agents). The result is
+// always different from the input order when there is more than one agent.
+export function reorderSquad(
+  squad: string[],
+  rng: () => number = Math.random,
+): string[] {
+  if (squad.length < 2) return [...squad];
+  const out = [...squad];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  const same = out.every((id, i) => id === squad[i]);
+  return same ? [...out.slice(1), out[0]] : out; // rotate if the shuffle changed nothing
+}
+
 // Removal costs `count` agents and the loser must still be able to field a full
 // squad afterwards, otherwise the match is over.
 // The Veto Card shows up next to the squad on the removal screen like an extra agent.
