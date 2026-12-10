@@ -167,12 +167,12 @@ export const DRAFT_EVENTS: DraftEventDef[] = [
     weight: 25,
     desc: "Instantly assigns the same random unbanned, unpicked Agent to both players.",
   },
-  {
-    id: "burn-notice",
-    title: "Burn Notice",
-    weight: 5,
-    desc: "Each player selects 1 drafted Agent, which gets dropped and banned, and drafts a replacement right away.",
-  },
+  // {
+  //   id: "burn-notice",
+  //   title: "Burn Notice",
+  //   weight: 5,
+  //   desc: "Each player selects 1 drafted Agent, which gets dropped and banned, and drafts a replacement right away.",
+  // },
   {
     id: "copycat",
     title: "Copycat",
