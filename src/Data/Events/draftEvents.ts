@@ -177,13 +177,13 @@ export const DRAFT_EVENTS: DraftEventDef[] = [
     id: "copycat",
     title: "Copycat",
     weight: 8,
-    desc: "Each player's next pick must be an Agent the opponent already owns.",
+    desc: "Both players' next pick must be an Agent the opponent already owns.",
   },
   {
     id: "snap-decision",
     title: "Snap Decision",
     weight: 8,
-    desc: "Both players' next 2 picks have a 10 second timer instead of 45.",
+    desc: "Both players' next 2 picks have 10 seconds.",
   },
   // {
   //   id: "remote-control",
