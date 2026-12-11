@@ -14,14 +14,14 @@ interface BossRollProps {
 type RevealState = "ready" | "rolling" | "revealed";
 
 const HAZARD_STRIPES =
-  "repeating-linear-gradient(135deg, #F5C518 0 14px, #141420 14px 28px)";
+  "repeating-linear-gradient(135deg, #F5C518 0 0.875rem, #141420 0.875rem 1.75rem)";
 const TEXTURE =
-  "repeating-linear-gradient(135deg, transparent 0 10px, rgba(255,255,255,0.05) 10px 12px)";
+  "repeating-linear-gradient(135deg, transparent 0 0.625rem, rgba(255,255,255,0.05) 0.625rem 0.75rem)";
 const WIPE_MS = 800;
 const WIPE_SWAP_MS = 400;
-const LABEL_SIZE = "clamp(10px, 0.8vw, 20px)";
+const LABEL_SIZE = "0.96rem";
 const BUTTON =
-  "text-trim flex w-full items-center justify-center gap-[0.6em] py-5 px-4 font-pixel font-bold tracking-wider text-[clamp(14px,1.1vw,28px)]";
+  "text-trim flex w-full items-center justify-center gap-[0.6em] py-5 px-4 font-pixel font-bold tracking-wider text-[1.32rem]";
 const FADE_LEFT = "linear-gradient(to right, transparent, black 70%)";
 const FADE_RIGHT = "linear-gradient(to left, transparent, black 70%)";
 
@@ -104,7 +104,7 @@ export function BossRoll({ currentBoss, onRoll, onContinue }: BossRollProps) {
     <div className="w-full py-3">
       <Panel className="flex flex-col">
         <div
-          className="flex h-[clamp(22px,1.6vw,44px)] items-center justify-center"
+          className="flex h-[1.92rem] items-center justify-center"
           style={{ backgroundImage: HAZARD_STRIPES }}
         >
           <span
@@ -116,17 +116,17 @@ export function BossRoll({ currentBoss, onRoll, onContinue }: BossRollProps) {
         </div>
 
         <div className="flex items-center justify-between gap-3 border-b-2 border-chrome px-5 py-4 md:px-8">
-          <span className="text-trim font-pixel text-[clamp(12px,0.95vw,26px)] text-event">
+          <span className="text-trim font-pixel text-[1.14rem] text-event">
             ◆ ENCOUNTER ROULETTE
           </span>
-          <span className="text-trim font-pixel text-[clamp(10px,0.8vw,22px)] text-lavender-light">
+          <span className="text-trim font-pixel text-[0.96rem] text-lavender-light">
             {status}
           </span>
         </div>
 
         <div className="grid grid-cols-1 items-center gap-5 p-5 md:gap-8 md:p-8 lg:grid-cols-[auto_minmax(0,1fr)]">
           <div
-            className="relative mx-auto flex aspect-[121/167] w-full max-w-[min(72vw,40vh)] items-center justify-center overflow-hidden border-2 border-chrome-strong bg-chrome lg:w-[min(34vw,43vh,640px)] lg:max-w-none"
+            className="relative mx-auto flex aspect-[121/167] w-full max-w-[27rem] items-center justify-center overflow-hidden border-2 border-chrome-strong bg-chrome lg:w-[29.025rem] lg:max-w-none"
             style={{ backgroundImage: TEXTURE }}
           >
             {displayedBoss && !imageFailed ? (
@@ -170,7 +170,7 @@ export function BossRoll({ currentBoss, onRoll, onContinue }: BossRollProps) {
           </div>
 
           <div className="flex min-w-0 flex-col justify-center gap-5">
-            <Panel className="flex min-h-[clamp(150px,12vw,300px)] flex-1 flex-col items-center justify-center gap-4 overflow-hidden border-event py-8 text-center !bg-event-plate">
+            <Panel className="flex min-h-[14.4rem] flex-1 flex-col items-center justify-center gap-4 overflow-hidden border-event py-8 text-center !bg-event-plate">
               <span
                 className="text-trim font-pixel tracking-widest text-event"
                 style={{ fontSize: LABEL_SIZE }}
@@ -181,7 +181,7 @@ export function BossRoll({ currentBoss, onRoll, onContinue }: BossRollProps) {
                     ? "SELECTING TARGET..."
                     : "UNKNOWN ENCOUNTER"}
               </span>
-              <div className="mx-auto grid w-fit max-w-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center font-pixel font-bold leading-tight text-[clamp(22px,2.6vw,64px)]">                <div
+              <div className="mx-auto grid w-fit max-w-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center font-pixel font-bold leading-tight text-[3.12rem]">                <div
                 className="flex min-w-0 justify-end overflow-hidden"
                 style={{ WebkitMaskImage: FADE_LEFT, maskImage: FADE_LEFT }}
               >

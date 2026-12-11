@@ -5,6 +5,11 @@
 @tailwind components;
 @tailwind utilities;
 
+/* UI Scaling, see /Logic/scale.ts */
+html {
+  font-size: min(100vw / 120, 100vh / 67.5);
+}
+
 :root {
   --diagonal-skew: -8deg;
   --font-pixel: "Silkscreen", monospace;

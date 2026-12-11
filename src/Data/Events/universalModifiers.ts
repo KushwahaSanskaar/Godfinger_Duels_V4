@@ -78,7 +78,7 @@ export const UNIVERSAL_MODIFIERS: ModifierDef[] = [
     title: "Nitro Fueled",
     flair: "???",
     secret: true,
-    desc: "Select your team. After selecting your team, these Agents become energized and will not fatigue for the next 1 turn.",
+    desc: "Agents become energized and will not fatigue for the next turn.",
     ready: true,
   },
   {
@@ -86,15 +86,15 @@ export const UNIVERSAL_MODIFIERS: ModifierDef[] = [
     title: "Reformatting",
     flair: "???",
     secret: true,
-    desc: "Select your team. After selecting your team, randomly exchange the order of Agents in each player's current team.",
+    desc: "Shuffle the order of Agents in each player's current team.",
     ready: true,
   },
-  {
-    id: "frozen-in-time",
-    title: "Frozen in Time",
-    flair: "???",
-    secret: true,
-    desc: "Select your team and do combat as usual. Both players must use the same Agents for the following fight. (The winning player must use the exact same team; the losing player must use the remaining Agent and picks 2 new ones to go with it next round.)",
-    ready: true,
-  },
+  // {
+  //   id: "frozen-in-time",
+  //   title: "Frozen in Time",
+  //   flair: "???",
+  //   secret: true,
+  //   desc: "Both players must re-use the selected Agents for the following fight.",
+  //   ready: true,
+  // },
 ];

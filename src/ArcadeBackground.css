@@ -77,10 +77,10 @@
 
 .arcade-bg__color--p1::after {
   clip-path: polygon(
-    calc(var(--seam) - var(--tilt) / 2 - 6px) 0,
+    calc(var(--seam) - var(--tilt) / 2 - 0.375rem) 0,
     calc(var(--seam) - var(--tilt) / 2) 0,
     calc(var(--seam) + var(--tilt) / 2) 100%,
-    calc(var(--seam) + var(--tilt) / 2 - 6px) 100%
+    calc(var(--seam) + var(--tilt) / 2 - 0.375rem) 100%
   );
 }
 
@@ -98,8 +98,8 @@
 .arcade-bg__color--p2::after {
   clip-path: polygon(
     calc(var(--seam) - var(--tilt) / 2) 0,
-    calc(var(--seam) - var(--tilt) / 2 + 6px) 0,
-    calc(var(--seam) + var(--tilt) / 2 + 6px) 100%,
+    calc(var(--seam) - var(--tilt) / 2 + 0.375rem) 0,
+    calc(var(--seam) + var(--tilt) / 2 + 0.375rem) 100%,
     calc(var(--seam) + var(--tilt) / 2) 100%
   );
 }

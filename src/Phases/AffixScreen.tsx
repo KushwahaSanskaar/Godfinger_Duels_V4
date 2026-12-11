@@ -9,6 +9,7 @@ import { describeAffix } from "../Data/Events/affixes";
 import type { AffixDef, AffixParties } from "../Data/Events/affixes";
 import type { AffixOffer } from "../Logic/interludeRules";
 import { PolarityIcon } from "../Components/Icons";
+import { rem, uiScale } from "../Logic/scale";
 
 // Each affix sits in the column of the player it lands on, so where a card is says
 // who it hits. Polarity only gets its own colour (never blue / red-as-player).
@@ -20,7 +21,7 @@ const POLARITY = {
     hover: "hover:bg-buff/20",
     text: "text-buff-light",
     texture:
-      "repeating-linear-gradient(135deg, transparent 0 12px, rgba(79,195,204,0.05) 12px 14px)",
+      "repeating-linear-gradient(135deg, transparent 0 0.75rem, rgba(79,195,204,0.05) 0.75rem 0.875rem)",
   },
   negative: {
     word: "CURSE",
@@ -29,17 +30,17 @@ const POLARITY = {
     hover: "hover:bg-p2-alt2/15",
     text: "text-p2-alt2",
     texture:
-      "repeating-linear-gradient(135deg, transparent 0 12px, rgba(255,108,119,0.05) 12px 14px)",
+      "repeating-linear-gradient(135deg, transparent 0 0.75rem, rgba(255,108,119,0.05) 0.75rem 0.875rem)",
   },
 } as const;
 
 const ROSTER_COLUMNS = 6;
 const ROSTER_GAP = 12;
-const LABEL = "clamp(9px, 0.7vw, 18px)";
+const LABEL = "0.875rem";
 const COLUMNS =
-  "grid w-full grid-cols-1 items-stretch gap-6 lg:grid-cols-2 lg:gap-x-[clamp(48px,7vw,200px)]";
+  "grid w-full grid-cols-1 items-stretch gap-6 lg:grid-cols-2 lg:gap-x-[8.4rem]";
 const BUTTON =
-  "text-trim flex w-full items-center justify-center gap-[0.6em] py-5 font-pixel font-bold tracking-widest text-[clamp(13px,1vw,26px)] transition-colors";
+  "text-trim flex w-full items-center justify-center gap-[0.6em] py-5 font-pixel font-bold tracking-widest text-[1.2rem] transition-colors";
 const GOLD_BUTTON = "bg-event text-ink hover:bg-event-hover";
 const DISABLED_BUTTON =
   "cursor-not-allowed border-2 border-chrome bg-chrome-fill text-lavender";
@@ -70,12 +71,13 @@ function useFittedCardSize(columns: number, gap: number, viewportShare: number) 
     observer.observe(node);
     return () => observer.disconnect();
   }, []);
+  const s = uiScale(); // gap, floor and cap are 1920x1080 sizes
   const size = Math.max(
-    56,
+    56 * s,
     Math.min(
-      Math.floor((width - gap * (columns - 1)) / columns),
+      Math.floor((width - gap * s * (columns - 1)) / columns),
       Math.floor(viewportHeight * viewportShare),
-      160,
+      160 * s,
     ),
   );
   return { ref, size };
@@ -100,7 +102,7 @@ function AffixCard({
 }) {
   if (!def) {
     return (
-      <div className="mx-5 flex min-h-[clamp(200px,25vh,420px)] items-center justify-center border-2 border-chrome bg-chrome-fill">
+      <div className="mx-5 flex min-h-[16.875rem] items-center justify-center border-2 border-chrome bg-chrome-fill">
         <span
           className="text-trim font-pixel tracking-widest text-lavender"
           style={{ fontSize: LABEL }}
@@ -114,7 +116,7 @@ function AffixCard({
   const pickable = !!onSelect;
   return (
     <div
-      className={`mx-5 flex flex-col border-2 bg-ink transition-colors ${action ? "min-h-[clamp(240px,34vh,600px)] flex-1" : ""
+      className={`mx-5 flex flex-col border-2 bg-ink transition-colors ${action ? "min-h-[22.95rem] flex-1" : ""
         } ${selected ? "border-event" : t.border
         } ${passed ? "opacity-40 grayscale" : ""}`}
       style={{ backgroundImage: t.texture }}
@@ -124,7 +126,7 @@ function AffixCard({
       >
         <span
           className={`text-trim flex items-center gap-[0.6em] font-pixel font-bold tracking-widest ${selected ? "text-event" : t.text}`}
-          style={{ fontSize: "clamp(14px, 1.2vw, 30px)" }}
+          style={{ fontSize: "1.44rem" }}
         >
           <PolarityIcon positive={def.polarity === "positive"} />
           {t.word}
@@ -149,10 +151,10 @@ function AffixCard({
         </div>
       </div>
       <div className="flex flex-1 flex-col gap-4 px-5 py-5">
-        <span className="text-trim font-pixel font-bold text-bright text-[clamp(20px,1.9vw,50px)] tracking-tighter">
+        <span className="text-trim font-pixel font-bold text-bright text-[2.28rem] tracking-tighter">
           {def.title.toUpperCase()}
         </span>
-        <span className="flex flex-1 items-center leading-snug text-text-primary text-[clamp(15px,1.3vw,30px)]">
+        <span className="flex flex-1 items-center leading-snug text-text-primary text-[1.56rem]">
           {describeAffix(def, parties)}
         </span>
         {action &&
@@ -197,7 +199,7 @@ function RosterGrid({
           className="grid justify-center"
           style={{
             gridTemplateColumns: `repeat(${ROSTER_COLUMNS}, ${size}px)`,
-            gap: ROSTER_GAP,
+            gap: rem(ROSTER_GAP),
           }}
         >
           {roster.map((agent) => (
@@ -232,10 +234,10 @@ function PlayerColumn({
   return (
     <Panel className="flex min-w-0 flex-col gap-4">
       <div
-        className={`flex items-center gap-3 px-5 py-3 ${isP1 ? "border-l-[6px] border-l-p1" : "flex-row-reverse border-r-[6px] border-r-p2"}`}
+        className={`flex items-center gap-3 px-5 py-3 ${isP1 ? "border-l-6 border-l-p1" : "flex-row-reverse border-r-6 border-r-p2"}`}
       >
         <span
-          className={`text-trim font-pixel font-bold text-[clamp(14px,1.2vw,32px)] ${accentOf(player)}`}
+          className={`text-trim font-pixel font-bold text-[1.44rem] ${accentOf(player)}`}
         >
           {name}
         </span>
@@ -269,11 +271,11 @@ function PickPanel({
   return (
     <div className="mx-5 mb-5 flex flex-col gap-3 border-2 border-event bg-event-plate p-4">
       <div className="flex items-center justify-between gap-4">
-        <span className="text-trim font-pixel tracking-wider text-event text-[clamp(11px,0.9vw,24px)]">
+        <span className="text-trim font-pixel tracking-wider text-event text-[1.08rem]">
           ◆ {pick.label.toUpperCase()}
         </span>
         {pick.max > 0 && (
-          <div className="flex shrink-0 gap-[0.4em] text-[clamp(10px,0.8vw,20px)]">
+          <div className="flex shrink-0 gap-[0.4em] text-[0.96rem]">
             {Array.from({ length: pick.max }, (_, i) => (
               <span
                 key={i}
@@ -289,7 +291,7 @@ function PickPanel({
         )}
       </div>
       <div ref={ref}>
-        <div className="flex flex-wrap justify-center" style={{ gap: ROSTER_GAP }}>
+        <div className="flex flex-wrap justify-center" style={{ gap: rem(ROSTER_GAP) }}>
           {pick.candidates.map((agent) => {
             const selected = selection.includes(agent.id);
             return (
@@ -380,7 +382,7 @@ export function AffixScreen({
       <div className="flex w-full flex-col gap-4 pb-3">
         <div className="flex justify-center">
           <Panel className="px-5 py-3">
-            <span className="text-trim font-pixel font-bold tracking-wide text-bright text-[clamp(16px,1.5vw,40px)]">
+            <span className="text-trim font-pixel font-bold tracking-wide text-bright text-[1.8rem]">
               <span className={accentOf(chooser)}>{name(chooser)}</span>, TAKE A
               BOON OR HIT{" "}
               <span className={accentOf(leader)}>{name(leader)}</span>
@@ -443,7 +445,7 @@ export function AffixScreen({
     <div className="flex w-full flex-col gap-4 pb-3">
       <div className="flex justify-center">
         <Panel className="px-5 py-3">
-          <span className="text-trim font-pixel font-bold tracking-wide text-bright text-[clamp(16px,1.5vw,40px)]">
+          <span className="text-trim font-pixel font-bold tracking-wide text-bright text-[1.8rem]">
             <span className={accentOf(target)}>{name(target)}</span>
             {def.polarity === "positive" ? " POWERS UP" : " GETS HIT"}
           </span>

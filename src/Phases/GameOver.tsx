@@ -3,14 +3,15 @@ import type { ReactNode } from "react";
 import { AgentCard } from "../Components/AgentCard";
 import { Panel } from "../Components/Panel";
 import type { Agent, PlayerId, RoundLogEntry } from "../types";
+import { rem, uiScale } from "../Logic/scale";
 
 const ROSTER_COLUMNS = 6;
 const ROSTER_GAP = 12;
-const LABEL = "clamp(10px, 0.78vw, 20px)";
+const LABEL = "0.936rem";
 const COLUMNS =
-  "grid w-full grid-cols-1 items-stretch gap-6 lg:grid-cols-2 lg:gap-x-[clamp(48px,7vw,200px)]";
+  "grid w-full grid-cols-1 items-stretch gap-6 lg:grid-cols-2 lg:gap-x-[8.4rem]";
 const BUTTON =
-  "text-trim flex w-full items-center justify-center gap-[0.6em] py-5 font-pixel font-bold tracking-widest text-[clamp(13px,1vw,26px)] transition-colors";
+  "text-trim flex w-full items-center justify-center gap-[0.6em] py-5 font-pixel font-bold tracking-widest text-[1.2rem] transition-colors";
 const PLAYERS: PlayerId[] = ["p1", "p2"];
 const accentOf = (p: PlayerId) => (p === "p1" ? "text-p1" : "text-p2");
 
@@ -40,12 +41,13 @@ function useFittedCardSize(columns: number, gap: number, viewportShare: number) 
     observer.observe(node);
     return () => observer.disconnect();
   }, []);
+  const s = uiScale();
   const size = Math.max(
-    56,
+    56 * s,
     Math.min(
-      Math.floor((width - gap * (columns - 1)) / columns),
+      Math.floor((width - gap * s * (columns - 1)) / columns),
       Math.floor(viewportHeight * viewportShare),
-      160,
+      160 * s,
     ),
   );
   return { ref, size };
@@ -93,10 +95,10 @@ function PlayerColumn({
   return (
     <Panel className={`flex min-w-0 flex-col gap-4 ${won ? "!border-event" : ""}`}>
       <div
-        className={`flex items-center justify-between gap-3 px-5 py-3 ${isP1 ? "border-l-[6px] border-l-p1" : "flex-row-reverse border-r-[6px] border-r-p2"}`}
+        className={`flex items-center justify-between gap-3 px-5 py-3 ${isP1 ? "border-l-6 border-l-p1" : "flex-row-reverse border-r-6 border-r-p2"}`}
       >
         <span
-          className={`text-trim truncate font-pixel font-bold text-[clamp(16px,1.6vw,40px)] ${accentOf(player)}`}
+          className={`text-trim truncate font-pixel font-bold text-[1.92rem] ${accentOf(player)}`}
         >
           {name}
         </span>
@@ -107,7 +109,7 @@ function PlayerColumn({
         className={`flex items-end gap-5 px-5 ${isP1 ? "" : "flex-row-reverse text-right"}`}
       >
         <span
-          className={`text-trim font-lexend font-black leading-none text-[clamp(64px,7vw,150px)] ${won ? accentOf(player) : "text-bright"}`}
+          className={`text-trim font-lexend font-black leading-none text-[8.4rem] ${won ? accentOf(player) : "text-bright"}`}
         >
           {wins}
         </span>
@@ -132,7 +134,7 @@ function PlayerColumn({
           {roster.length === 0 ? (
             <div
               className="py-8 text-center font-pixel text-lavender"
-              style={{ fontSize: "clamp(12px, 1vw, 22px)" }}
+              style={{ fontSize: "1.2rem" }}
             >
               NO AGENTS LEFT
             </div>
@@ -141,7 +143,7 @@ function PlayerColumn({
               className="grid justify-center"
               style={{
                 gridTemplateColumns: `repeat(${ROSTER_COLUMNS}, ${size}px)`,
-                gap: ROSTER_GAP,
+                gap: rem(ROSTER_GAP),
               }}
             >
               {roster.map((agent) => (
@@ -165,7 +167,7 @@ function RoundCell({ entry }: { entry: RoundLogEntry }) {
   const scored = entry.outcome === "score";
   return (
     <div
-      className={`flex min-w-0 items-center gap-[0.9em] border-l-[6px] ${edge} bg-ink px-[0.9em] py-[0.7em] font-pixel`}
+      className={`flex min-w-0 items-center gap-[0.9em] border-l-6 ${edge} bg-ink px-[0.9em] py-[0.7em] font-pixel`}
       style={{ fontSize: LABEL }}
     >
       <span className="text-trim text-bright">R{entry.round}</span>
@@ -210,7 +212,7 @@ export function GameOver({
       <div className="flex items-center justify-between gap-3 border-2 border-event bg-event/15 px-5 py-3">
         <span
           className="text-trim font-pixel font-bold tracking-widest text-event"
-          style={{ fontSize: "clamp(14px, 1.2vw, 30px)" }}
+          style={{ fontSize: "1.44rem" }}
         >
           ◆ MATCH COMPLETE
         </span>
@@ -234,11 +236,11 @@ export function GameOver({
         <Panel className="flex flex-col gap-4 p-5">
           <span
             className="text-trim font-pixel font-bold tracking-widest text-lavender-light"
-            style={{ fontSize: "clamp(12px, 1vw, 24px)" }}
+            style={{ fontSize: "1.2rem" }}
           >
             ROUND LOG
           </span>
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(clamp(240px,20vw,420px),1fr))] gap-3">
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(24rem,1fr))] gap-3">
             {roundLog.map((entry, i) => (
               <RoundCell key={`${entry.round}-${i}`} entry={entry} />
             ))}

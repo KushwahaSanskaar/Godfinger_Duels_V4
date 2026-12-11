@@ -18,14 +18,14 @@ export function Notice({
     >
       <span
         className="text-trim font-pixel tracking-wider text-white"
-        style={{ fontSize: "clamp(12px,1vw,22px)" }}
+        style={{ fontSize: "1.2rem" }}
       >
         {icon} {title}
       </span>
       {children && (
         <span
           className="text-trim font-sans font-bold"
-          style={{ fontSize: "clamp(10px,.7vw,18px)" }}
+          style={{ fontSize: "0.875rem" }}
         >
           {children}
         </span>

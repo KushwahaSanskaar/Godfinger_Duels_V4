@@ -54,31 +54,31 @@ export const DRAFT_EVENTS: DraftEventDef[] = [
   {
     id: "ban-wave",
     title: "Ban Wave",
-    weight: 5,
+    weight: 4,
     desc: "Initiate a ban wave: ban 1 Agent from each category.",
   },
   {
     id: "ban-2x",
     title: "Ban 2x",
-    weight: 10,
+    weight: 8,
     desc: "Both players ban 2 additional Agents.",
   },
   {
     id: "ban-1x",
     title: "Ban 1x",
-    weight: 14,
+    weight: 12,
     desc: "Both players ban 1 additional Agent.",
   },
   {
     id: "forced-downgrade",
     title: "Forced Downgrade",
-    weight: 15,
+    weight: 10,
     desc: "Both players' next pick must be an A-Rank Agent.",
   },
   {
     id: "soul-stone",
     title: "Soul Stone",
-    weight: 10,
+    weight: 8,
     standardOnly: true,
     oncePerDraft: true, // rosters are keyed by agent id: a 2nd Soul Stone would collide with the 1st
     desc: "Both players gain a Soul Stone. It morphs into any unbanned Agent and has unlimited uses, but is eliminated on loss.",
@@ -156,7 +156,7 @@ export const DRAFT_EVENTS: DraftEventDef[] = [
   {
     id: "gatekeeper",
     title: "Gatekeeper",
-    weight: 15,
+    weight: 12,
     standardOnly: true,
     oncePerDraft: true,
     desc: "Agents selected by one player can no longer be picked by the other.",
@@ -164,7 +164,7 @@ export const DRAFT_EVENTS: DraftEventDef[] = [
   {
     id: "wild-draft",
     title: "Wild-Draft",
-    weight: 25,
+    weight: 12,
     desc: "Instantly assigns the same random unbanned, unpicked Agent to both players.",
   },
   // {
@@ -176,14 +176,14 @@ export const DRAFT_EVENTS: DraftEventDef[] = [
   {
     id: "copycat",
     title: "Copycat",
-    weight: 5,
-    desc: "Each player's next pick must be an Agent the opponent already owns.",
+    weight: 8,
+    desc: "Both players' next pick must be an Agent the opponent already owns.",
   },
   {
     id: "snap-decision",
     title: "Snap Decision",
-    weight: 5,
-    desc: "Both players' next 2 picks have a 10 second timer instead of 45.",
+    weight: 8,
+    desc: "Both players' next 2 picks have 10 seconds.",
   },
   // {
   //   id: "remote-control",

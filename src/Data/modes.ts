@@ -77,7 +77,6 @@ export const MODES: Record<"standard" | "swiftplay", ModeConfig> = {
     rounds: 9,
     // Standard
     interludes: {
-      1: ["affix"],
       2: ["modifier"],
       3: ["affix"],
       5: ["affix"],

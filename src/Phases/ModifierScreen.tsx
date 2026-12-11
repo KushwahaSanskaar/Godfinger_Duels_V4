@@ -5,17 +5,18 @@ import { ArrowIcon } from "../Components/Icons";
 import { Panel } from "../Components/Panel";
 import type { Agent, PlayerId } from "../types";
 import type { ModifierDef } from "../Data/Events/universalModifiers";
+import { rem, uiScale } from "../Logic/scale";
 
 const ROSTER_COLUMNS = 6;
 const ROSTER_GAP = 12;
-const LABEL = "clamp(9px, 0.7vw, 18px)";
+const LABEL = "0.875rem";
 const COLUMNS =
-  "grid w-full grid-cols-1 items-stretch gap-6 lg:grid-cols-2 lg:gap-x-[clamp(48px,7vw,200px)]";
+  "grid w-full grid-cols-1 items-stretch gap-6 lg:grid-cols-2 lg:gap-x-[8.4rem]";
 const BUTTON =
-  "text-trim flex w-full items-center justify-center gap-[0.6em] py-5 font-pixel font-bold tracking-widest text-[clamp(13px,1vw,26px)] transition-colors";
+  "text-trim flex w-full items-center justify-center gap-[0.6em] py-5 font-pixel font-bold tracking-widest text-[1.2rem] transition-colors";
 const GOLD_BUTTON = "bg-event text-ink hover:bg-event-hover";
 const SECRET_TEXTURE =
-  "repeating-linear-gradient(135deg, transparent 0 10px, rgba(245,197,24,0.12) 10px 12px)";
+  "repeating-linear-gradient(135deg, transparent 0 0.625rem, rgba(245,197,24,0.12) 0.625rem 0.75rem)";
 const PLAYERS: PlayerId[] = ["p1", "p2"];
 const accentOf = (p: PlayerId) => (p === "p1" ? "text-p1" : "text-p2");
 
@@ -42,12 +43,13 @@ function useFittedCardSize(columns: number, gap: number, viewportShare: number) 
     observer.observe(node);
     return () => observer.disconnect();
   }, []);
+  const s = uiScale(); // gap, floor and cap are 1920x1080 sizes
   const size = Math.max(
-    56,
+    56 * s,
     Math.min(
-      Math.floor((width - gap * (columns - 1)) / columns),
+      Math.floor((width - gap * s * (columns - 1)) / columns),
       Math.floor(viewportHeight * viewportShare),
-      160,
+      160 * s,
     ),
   );
   return { ref, size };
@@ -76,7 +78,7 @@ function RosterGrid({
           className="grid justify-center"
           style={{
             gridTemplateColumns: `repeat(${ROSTER_COLUMNS}, ${size}px)`,
-            gap: ROSTER_GAP,
+            gap: rem(ROSTER_GAP),
           }}
         >
           {roster.map((agent) => (
@@ -109,10 +111,10 @@ function PlayerColumn({
   return (
     <Panel className="flex min-w-0 flex-col gap-4">
       <div
-        className={`flex items-center px-5 py-3 ${isP1 ? "border-l-[6px] border-l-p1" : "justify-end border-r-[6px] border-r-p2"}`}
+        className={`flex items-center px-5 py-3 ${isP1 ? "border-l-6 border-l-p1" : "justify-end border-r-6 border-r-p2"}`}
       >
         <span
-          className={`text-trim font-pixel font-bold text-[clamp(14px,1.2vw,32px)] ${accentOf(player)}`}
+          className={`text-trim font-pixel font-bold text-[1.44rem] ${accentOf(player)}`}
         >
           {name}
         </span>
@@ -157,11 +159,11 @@ export function ModifierScreen({
   return (
     <div className="flex w-full flex-col gap-4 pb-3">
       <div className="flex justify-center">
-        <div className="flex w-[min(100%,1200px)] flex-col border-2 border-event bg-ink">
+        <div className="flex w-[min(100%,75rem)] flex-col border-2 border-event bg-ink">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-event bg-event/15 px-5 py-3">
             <span
               className="text-trim font-pixel font-bold tracking-widest text-event"
-              style={{ fontSize: "clamp(14px, 1.2vw, 30px)" }}
+              style={{ fontSize: "1.44rem" }}
             >
               ◆ MODIFIER
             </span>
@@ -174,23 +176,23 @@ export function ModifierScreen({
             {hidden ? (
               <>
                 <div
-                  className="flex min-h-[clamp(90px,12vh,200px)] items-center justify-center border-2 border-event/40"
+                  className="flex min-h-[8.1rem] items-center justify-center border-2 border-event/40"
                   style={{ backgroundImage: SECRET_TEXTURE }}
                 >
-                  <span className="text-trim font-pixel font-bold text-event text-[clamp(40px,4.5vw,120px)]">
+                  <span className="text-trim font-pixel font-bold text-event text-[5.4rem]">
                     ???
                   </span>
                 </div>
-                <span className="text-trim text-text-primary text-[clamp(14px,1.05vw,26px)]">
+                <span className="text-trim text-text-primary text-[1.26rem]">
                   Something unusual might happen...
                 </span>
               </>
             ) : (
               <>
-                <span className="text-trim font-pixel font-bold text-bright text-[clamp(26px,2.6vw,68px)]">
+                <span className="text-trim font-pixel font-bold text-bright text-[3.12rem]">
                   {modifier.title.toUpperCase()}
                 </span>
-                <span className="block leading-snug text-text-primary text-[clamp(14px,1.15vw,28px)]">
+                <span className="block leading-snug text-text-primary text-[1.38rem]">
                   {modifier.desc}
                 </span>
               </>

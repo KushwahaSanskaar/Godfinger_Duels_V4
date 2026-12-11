@@ -40,6 +40,21 @@ module.exports = {
         buff: '#167D86',
         'buff-light': '#4FC3CC',
       },
+      borderWidth: {
+        2: "round(0.125rem, 1px)",
+        4: "round(0.25rem, 1px)",
+        6: "round(0.375rem, 1px)",
+        8: "round(0.5rem, 1px)",
+      },
+      outlineWidth: {
+        2: "round(0.125rem, 1px)",
+        3: "round(0.1875rem, 1px)",
+        4: "round(0.25rem, 1px)",
+      },
+      outlineOffset: {
+        2: "round(0.125rem, 1px)",
+        4: "round(0.25rem, 1px)",
+      },
       fontFamily: {
         pixel: ["Silkscreen", "monospace"],
         lexend: ["Lexend", "sans-serif"],
