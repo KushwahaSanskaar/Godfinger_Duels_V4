@@ -14,6 +14,7 @@ import { HudStatusPortal } from "../Components/HudStatusPortal";
 import { SQUAD_SIZE } from "../Logic/squadRules";
 import { InfoIcon } from "../Components/Icons";
 import { Wipe } from "../Components/Wipe";
+import { rem, uiScale } from "../Logic/scale";
 
 interface SquadSelectProps {
   round: number;
@@ -57,9 +58,6 @@ interface SquadSelectProps {
   secretHint?: string | null;
 }
 
-const TIP_TEXTURE =
-  "repeating-linear-gradient(135deg, transparent 0 10px, rgba(255,255,255,0.03) 10px 12px)";
-
 // A header chip with an (i) that shows `tip` on hover. `align` keeps the popup
 // inside the panel: "left" for P1's header, "right" for P2's.
 function InfoChip({
@@ -83,13 +81,13 @@ function InfoChip({
       <InfoIcon />
       <span
         role="tooltip"
-        className={`pointer-events-none absolute top-full z-30 mt-[6px] hidden w-[clamp(240px,18vw,400px)] flex-col gap-[0.7em] border-2 bg-ink px-[1em] py-[0.9em] group-hover:flex group-focus:flex ${tone} ${align === "left" ? "left-[-2px]" : "right-[-2px]"
+        className={`pointer-events-none absolute top-full z-30 mt-[0.375rem] hidden w-[21.6rem] flex-col gap-[0.7em] border-2 bg-ink px-[1em] py-[0.9em] group-hover:flex group-focus:flex ${tone} ${align === "left" ? "-left-[round(0.125rem,1px)]" : "-right-[round(0.125rem,1px)]"
           }`}
       >
         <span className="text-trim font-pixel tracking-widest">◆ {label}</span>
         <span
           className="font-sans leading-snug text-text-primary"
-          style={{ fontSize: "clamp(12px, 0.85vw, 20px)" }}
+          style={{ fontSize: "1.02rem" }}
         >
           {tip}
         </span>
@@ -118,19 +116,19 @@ function tagsFor(
 const ROSTER_COLUMNS = 6;
 const ROSTER_GAP = 12;
 const EMPTY_TEXTURE =
-  "repeating-linear-gradient(135deg, transparent 0 10px, rgba(255,255,255,0.05) 10px 12px)";
+  "repeating-linear-gradient(135deg, transparent 0 0.625rem, rgba(255,255,255,0.05) 0.625rem 0.75rem)";
 const CONTROL_TEXTURE =
-  "repeating-linear-gradient(135deg, transparent 0 10px, rgba(245,197,24,0.1) 10px 12px)";
+  "repeating-linear-gradient(135deg, transparent 0 0.625rem, rgba(245,197,24,0.1) 0.625rem 0.75rem)";
 const STRIP =
   "text-trim bg-ink/90 py-[0.6em] text-center font-pixel tracking-wider text-lavender-bright";
 const CHAMFER_VARS = {
-  "--c": "clamp(12px, 1.1vw, 26px)",
+  "--c": "1.32rem",
 } as React.CSSProperties;
 const CHAMFER =
   "polygon(0 0, calc(100% - var(--c)) 0, 100% var(--c), 100% 100%, var(--c) 100%, 0 calc(100% - var(--c)))";
 const CHAMFER_INNER =
   "polygon(0 0, calc(100% - var(--c) + 1px) 0, 100% calc(var(--c) - 1px), 100% 100%, calc(var(--c) - 1px) 100%, 0 calc(100% + 1px - var(--c)))";
-const TAG_SIZE = "clamp(9px, 0.7vw, 18px)";
+const TAG_SIZE = "0.875rem";
 const WIPE_MS = 1000;
 const WIPE_SWAP_MS = 500;
 const WIPE_STAGGER_MS = 150;
@@ -158,12 +156,13 @@ function useFittedCardSize(columns: number, gap: number, viewportShare: number) 
     observer.observe(node);
     return () => observer.disconnect();
   }, []);
+  const s = uiScale(); // gap, floor and cap are 1920x1080 sizes
   const size = Math.max(
-    56,
+    56 * s,
     Math.min(
-      Math.floor((width - gap * (columns - 1)) / columns),
+      Math.floor((width - gap * s * (columns - 1)) / columns),
       Math.floor(viewportHeight * viewportShare),
-      160,
+      160 * s,
     ),
   );
   return { ref, size };
@@ -187,12 +186,12 @@ function BossBar({
         >
           <span className="text-event">◆</span> BOSS
         </span>
-        <span className="text-trim font-pixel font-bold text-bright text-[clamp(14px,1.2vw,32px)]">
+        <span className="text-trim font-pixel font-bold text-bright text-[1.44rem]">
           {(bossName ?? "UNKNOWN").toUpperCase()}
         </span>
         {overtime && (
           <>
-            <span className="h-[1.4em] w-[2px] self-stretch bg-chrome" />
+            <span className="h-[1.4em] w-[round(0.125rem,1px)] self-stretch bg-chrome" />
             <span
               className="text-trim font-pixel tracking-widest text-event"
               style={{ fontSize: TAG_SIZE }}
@@ -252,7 +251,7 @@ function ControlPanel({
   const { ref, size } = useFittedCardSize(ROSTER_COLUMNS, ROSTER_GAP, 0.075);
   return (
     <div className="mx-5 mb-4 flex flex-col gap-3 border-2 border-event bg-event-plate p-4">
-      <span className="text-trim font-pixel text-[clamp(11px,0.9vw,24px)] tracking-wider text-event">
+      <span className="text-trim font-pixel text-[1.08rem] tracking-wider text-event">
         CHOOSE{" "}
         <span className={targetAccent}>{displayName(target).toUpperCase()}</span>
         'S LAST AGENT
@@ -262,7 +261,7 @@ function ControlPanel({
           className="grid justify-center"
           style={{
             gridTemplateColumns: `repeat(${ROSTER_COLUMNS}, ${size}px)`,
-            gap: ROSTER_GAP,
+            gap: rem(ROSTER_GAP),
           }}
         >
           {targetRoster.map((agent) => (
@@ -291,7 +290,7 @@ function ControlPanel({
         </div>
       </div>
       {selectedId && isMorphItem(selectedId) && formId && (
-        <span className="text-trim font-pixel text-[clamp(10px,0.8vw,20px)] tracking-wider text-event">
+        <span className="text-trim font-pixel text-[0.96rem] tracking-wider text-event">
           {MORPH_ITEMS[selectedId]?.soulStone ? "SOUL STONE" : "INVITATION"} BECOMES{" "}
           {(
             morphOptions(selectedId).find((a) => a.id === formId)?.name ?? formId
@@ -301,7 +300,7 @@ function ControlPanel({
       <button
         onClick={() => onConfirm(controller)}
         disabled={!selectedId || needsForm}
-        className={`text-trim w-full py-4 font-pixel font-bold tracking-widest text-[clamp(12px,0.95vw,24px)] transition-colors ${selectedId && !needsForm
+        className={`text-trim w-full py-4 font-pixel font-bold tracking-widest text-[1.14rem] transition-colors ${selectedId && !needsForm
           ? "bg-event text-ink hover:bg-event-hover"
           : "cursor-not-allowed border-2 border-chrome bg-chrome-fill text-lavender"
           }`}
@@ -437,10 +436,10 @@ function SquadColumn({
     <Panel className="flex min-w-0 flex-col">
       {/* PLAYER HEADER */}
       <div
-        className={`flex items-center gap-3 px-5 py-3 ${isP1 ? "border-l-[6px] border-l-p1" : "flex-row-reverse border-r-[6px] border-r-p2"}`}
+        className={`flex items-center gap-3 px-5 py-3 ${isP1 ? "border-l-6 border-l-p1" : "flex-row-reverse border-r-6 border-r-p2"}`}
       >
         <span
-          className={`text-trim font-pixel font-bold text-[clamp(14px,1.2vw,32px)] ${accent}`}
+          className={`text-trim font-pixel font-bold text-[1.44rem] ${accent}`}
         >
           {displayName(player).toUpperCase()}
         </span>
@@ -484,12 +483,12 @@ function SquadColumn({
               onClick={
                 !confirmed && isItem ? () => setMorphFor(agent!.id) : undefined
               }
-              className={`relative h-[clamp(170px,32vh,520px)] min-w-0 ${agent ? background : controlSlot ? "bg-event/60" : "bg-chrome"
+              className={`relative h-[21rem] min-w-0 ${agent ? background : controlSlot ? "bg-event/60" : "bg-chrome"
                 } ${!confirmed && isItem ? "cursor-pointer" : ""}`}
               style={{ ...CHAMFER_VARS, clipPath: CHAMFER }}
             >
               <div
-                className={`absolute inset-[2px] overflow-hidden ${controlSlot && !agent ? "bg-event-plate" : agent ? "bg-chrome" : "bg-chrome-fill"
+                className={`absolute inset-[round(0.125rem,1px)] overflow-hidden ${controlSlot && !agent ? "bg-event-plate" : agent ? "bg-chrome" : "bg-chrome-fill"
                   }`}
                 style={{
                   clipPath: CHAMFER_INNER,
@@ -542,7 +541,7 @@ function SquadColumn({
                         </span>
                       )}
                       <div className={`px-2 py-[1em] text-center ${background}`}>
-                        <span className="text-trim break-words font-mono text-[clamp(14px,1.25vw,32px)] font-bold leading-none text-ink">
+                        <span className="text-trim break-words font-mono text-[1.5rem] font-bold leading-none text-ink">
                           {shown!.agent.name}
                         </span>
                       </div>
@@ -551,12 +550,12 @@ function SquadColumn({
                 ) : (
                   <div className="absolute inset-0 flex flex-col items-center justify-center gap-3">
                     <span
-                      className={`text-trim font-pixel text-[clamp(28px,2.6vw,72px)] ${controlSlot ? "text-event" : "text-chrome-strong"}`}
+                      className={`text-trim font-pixel text-[3.12rem] ${controlSlot ? "text-event" : "text-chrome-strong"}`}
                     >
                       {controlSlot ? "?" : "+"}
                     </span>
                     <span
-                      className={`text-trim text-center font-pixel text-[clamp(9px,0.7vw,18px)] ${controlSlot ? "text-event" : "text-lavender"}`}
+                      className={`text-trim text-center font-pixel text-[0.875rem] ${controlSlot ? "text-event" : "text-lavender"}`}
                     >
                       {controlSlot ? "OPPONENT PICKS" : `SLOT ${index + 1}`}
                     </span>
@@ -580,7 +579,7 @@ function SquadColumn({
             className="grid justify-center"
             style={{
               gridTemplateColumns: `repeat(${ROSTER_COLUMNS}, ${rosterCardSize}px)`,
-              gap: ROSTER_GAP,
+              gap: rem(ROSTER_GAP),
             }}
           >
             {roster.map((agent) => {
@@ -635,7 +634,7 @@ function SquadColumn({
         <button
           onClick={() => onConfirmSquad(player)}
           disabled={!canConfirm}
-          className={`text-trim w-full py-5 font-pixel font-bold tracking-widest text-[clamp(13px,1vw,26px)] transition-colors ${canConfirm
+          className={`text-trim w-full py-5 font-pixel font-bold tracking-widest text-[1.2rem] transition-colors ${canConfirm
             ? "bg-event text-ink hover:bg-event-hover"
             : confirmed
               ? "border-2 border-event bg-event/10 text-event"
@@ -801,7 +800,7 @@ export function SquadSelect({
       )}
 
       {/* TWO PLAYER PANELS */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 lg:gap-x-[clamp(48px,7vw,200px)] gap-6 w-full items-stretch">
+      <div className="grid grid-cols-1 lg:grid-cols-2 lg:gap-x-[8.4rem] gap-6 w-full items-stretch">
         <SquadColumn
           player="p1"
           roster={rosters.p1}

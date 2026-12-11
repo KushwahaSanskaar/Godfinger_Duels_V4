@@ -53,24 +53,24 @@ export function EventOverlay({ event, onAcknowledge }: EventOverlayProps) {
   return (
     <div
       className={`relative w-full overflow-hidden ${displayedEvent ? "bg-ink" : ""}`}
-      style={{ height: "clamp(360px, 55.56vh, 1200px)" }}
+      style={{ height: "37.503rem" }}
     >
       {/* EVENT CONTENT */}
       {displayedEvent && (
         <div
           className="relative z-10 flex h-full min-h-0 flex-col border-event"
-          style={{ borderWidth: "clamp(2px, 0.21vw, 8px)" }}
+          style={{ borderWidth: "round(0.25rem, 1px)" }}
         >
           {/* TOP BANNER */}
           <div
             className="shrink-0 border-b-2 border-event bg-event-plate text-center"
             style={{
-              padding: "clamp(10px, min(1vw, 1.8vh), 36px) clamp(12px, 1.25vw, 48px)",
+              padding: "1.2rem 1.5rem",
             }}
           >
             <span
               className="text-trim font-pixel tracking-widest text-event"
-              style={{ fontSize: "clamp(11px, min(0.95vw, 1.7vh), 32px)" }}
+              style={{ fontSize: "1.14rem" }}
             >
               ◆ DRAFT EVENT ◆
             </span>
@@ -80,13 +80,13 @@ export function EventOverlay({ event, onAcknowledge }: EventOverlayProps) {
           <div
             className="flex min-h-0 shrink-0 flex-col items-center justify-center text-center"
             style={{
-              gap: "clamp(12px, 1.3vw, 48px)",
-              padding: "clamp(24px, min(3.2vw, 4.5vh), 120px) clamp(12px, 1.67vw, 64px)",
+              gap: "1.56rem",
+              padding: "3.038rem 2.004rem",
             }}
           >
             <h2
               className="text-trim font-pixel font-bold text-white leading-tight uppercase tracking-tighter break-words max-w-full"
-              style={{ fontSize: "clamp(28px, min(4.2vw, 7.5vh), 120px)" }}
+              style={{ fontSize: "5.04rem" }}
             >
               {displayedEvent.title}
             </h2>
@@ -94,14 +94,14 @@ export function EventOverlay({ event, onAcknowledge }: EventOverlayProps) {
             <div
               className="bg-event"
               style={{
-                width: "clamp(64px, 6.67vw, 256px)",
-                height: "clamp(3px, 0.28vw, 10px)",
+                width: "8.004rem",
+                height: "0.336rem",
               }}
             />
 
             <span
               className="text-trim font-pixel tracking-widest text-event"
-              style={{ fontSize: "clamp(11px, min(0.95vw, 1.7vh), 32px)" }}
+              style={{ fontSize: "1.14rem" }}
             >
               RULE MODIFIER
             </span>
@@ -111,14 +111,14 @@ export function EventOverlay({ event, onAcknowledge }: EventOverlayProps) {
           <div
             className="flex min-h-0 flex-1 flex-col items-center justify-center border-2 border-event/60 bg-[#24212A] text-center"
             style={{
-              marginInline: "clamp(12px, 1.25vw, 48px)",
-              gap: "clamp(8px, 0.9vw, 32px)",
-              padding: "clamp(14px, min(1.5vw, 2.6vh), 56px)",
+              marginInline: "1.5rem",
+              gap: "1.08rem",
+              padding: "1.755rem",
             }}
           >
             <p
               className="text-trim font-sans font-bold text-white leading-relaxed break-words"
-              style={{ fontSize: "clamp(15px, min(1.4vw, 2.5vh), 52px)" }}
+              style={{ fontSize: "1.68rem" }}
             >
               {displayedEvent.desc}
             </p>
@@ -127,21 +127,21 @@ export function EventOverlay({ event, onAcknowledge }: EventOverlayProps) {
           {/* CONFIRM */}
           <div
             className="shrink-0"
-            style={{ padding: "clamp(12px, min(1.25vw, 2.22vh), 48px)" }}
+            style={{ padding: "1.499rem" }}
           >
             {wipeState === "visible" ? (
               <button
                 onClick={handleAcknowledge}
                 className="text-trim flex w-full items-center justify-center gap-[0.6em] bg-event font-pixel font-bold tracking-widest text-[#0F0F1A] transition-colors hover:bg-event-hover"
                 style={{
-                  padding: "clamp(14px, min(1.2vw, 2.1vh), 44px) clamp(12px, 1.67vw, 64px)",
-                  fontSize: "clamp(14px, min(1.1vw, 2vh), 40px)",
+                  padding: "1.418rem 2.004rem",
+                  fontSize: "1.32rem",
                 }}
               >
                 GOT IT <ArrowIcon />
               </button>
             ) : (
-              <div style={{ height: "clamp(48px, min(4.5vw, 6.3vh), 140px)" }} />
+              <div style={{ height: "4.253rem" }} />
             )}
           </div>
         </div>

@@ -28,7 +28,7 @@ function Connector({ lit }: { lit: boolean }) {
   return (
     <span
       aria-hidden="true"
-      className={`mx-1.5 h-0.5 w-12 ${lit ? "bg-event" : "bg-text-muted/40"
+      className={`mx-1 h-0.5 w-12 min-w-0.5 ${lit ? "bg-event" : "bg-text-muted/40"
         }`}
     />
   );
@@ -44,7 +44,7 @@ function TurnDot({
   const size = status === "current" ? "scale-125" : "";
   return (
     <span
-      className={`flex transition-transform duration-200 ${TURN_COLOR[player]} ${size}`}
+      className={`flex shrink-0 transition-transform duration-200 ${TURN_COLOR[player]} ${size}`}
     >
       <DiamondIcon filled={status !== "upcoming"} />
     </span>
@@ -56,21 +56,22 @@ function NodeBox({ node }: { node: TimelineNode }) {
   return (
     <span
       title={node.label}
-      className={`relative flex items-center justify-center transition-transform duration-200 ${styleFor(node)}`}
+      className={`relative flex shrink-0 items-center justify-center transition-transform duration-200 ${styleFor(node)}`}
     >
       {icon ?? node.label}
       {node.replay && (
-        <span className="absolute -top-2 -right-2 text-[10px]">↻</span>
+        <span className="absolute -top-2 -right-2 text-[0.875rem]">↻</span>
       )}
     </span>
   );
 }
 
+// Always one row: when the nodes don't fit, the connectors shrink instead of wrapping.
 export function Timeline({ nodes }: { nodes: TimelineNode[] }) {
   return (
-    <ol className="flex flex-wrap items-center justify-center gap-y-3 font-pixel text-[14px]">
+    <ol className="flex min-w-0 items-center justify-center font-pixel text-[0.875rem]">
       {nodes.map((node, index) => (
-        <li key={node.id} className="flex items-center">
+        <li key={node.id} className="flex min-w-0 items-center">
           {index > 0 && (
             <Connector lit={node.status === "done" || node.status === "current"} />
           )}

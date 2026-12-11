@@ -14,12 +14,12 @@ interface HudProps {
 
 export function Hud({ timeline, ...controls }: HudProps) {
     return (
-        <div className="mb-4 grid grid-cols-[1fr_auto_1fr] items-center gap-6">
+        <div className="mb-4 grid grid-cols-[1fr_minmax(0,auto)_1fr] items-center gap-6">
             <div className={`flex ${controls.paused ? "relative z-[70]" : ""}`}>
                 <HostControls {...controls} />
             </div>
             {timeline.length > 0 && (
-                <Panel className="flex min-h-[64px] items-center px-4 [&>ol]:w-full">
+                <Panel className="flex min-h-[4rem] items-center px-4 [&>ol]:w-full">
                     <Timeline nodes={timeline} />
                 </Panel>
             )}

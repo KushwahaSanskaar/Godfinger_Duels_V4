@@ -4,13 +4,14 @@ import { AgentCard } from "../Components/AgentCard";
 import { ArrowIcon } from "../Components/Icons";
 import { Panel } from "../Components/Panel";
 import type { Agent, PlayerId } from "../types";
+import { rem, uiScale } from "../Logic/scale";
 
 const CARD_GAP = 12;
-const LABEL = "clamp(9px, 0.7vw, 18px)";
+const LABEL = "0.875rem";
 const COLUMNS =
-  "grid w-full grid-cols-1 items-stretch gap-6 lg:grid-cols-2 lg:gap-x-[clamp(48px,7vw,200px)]";
+  "grid w-full grid-cols-1 items-stretch gap-6 lg:grid-cols-2 lg:gap-x-[8.4rem]";
 const BUTTON =
-  "text-trim flex w-full items-center justify-center gap-[0.6em] py-5 font-pixel font-bold tracking-widest text-[clamp(13px,1vw,26px)] transition-colors";
+  "text-trim flex w-full items-center justify-center gap-[0.6em] py-5 font-pixel font-bold tracking-widest text-[1.2rem] transition-colors";
 const GOLD_BUTTON = "bg-event text-ink hover:bg-event-hover";
 const PLAYERS: PlayerId[] = ["p1", "p2"];
 const accentOf = (p: PlayerId) => (p === "p1" ? "text-p1" : "text-p2");
@@ -43,12 +44,13 @@ function useFittedCardSize(
     observer.observe(node);
     return () => observer.disconnect();
   }, []);
+  const s = uiScale(); // gap, floor and cap are 1920x1080 sizes
   const size = Math.max(
-    56,
+    56 * s,
     Math.min(
-      Math.floor((width - gap * (columns - 1)) / columns),
+      Math.floor((width - gap * s * (columns - 1)) / columns),
       Math.floor(viewportHeight * viewportShare),
-      max,
+      max * s,
     ),
   );
   return { ref, size };
@@ -80,7 +82,7 @@ function CardRow({
   const { ref, size } = useFittedCardSize(Math.max(agents.length, 1), CARD_GAP, viewportShare, max);
   return (
     <div ref={ref} data-testid={testId}>
-      <div className="flex justify-center" style={{ gap: CARD_GAP }}>
+      <div className="flex justify-center" style={{ gap: rem(CARD_GAP) }}>
         {agents.map((a) => (a ? <AgentCard key={a.id} agent={a} size={size} /> : null))}
       </div>
     </div>
@@ -100,10 +102,10 @@ function PlayerColumn({
   return (
     <Panel className="flex min-w-0 flex-col gap-4">
       <div
-        className={`flex items-center justify-between gap-3 px-5 py-3 ${isP1 ? "border-l-[6px] border-l-p1" : "flex-row-reverse border-r-[6px] border-r-p2"}`}
+        className={`flex items-center justify-between gap-3 px-5 py-3 ${isP1 ? "border-l-6 border-l-p1" : "flex-row-reverse border-r-6 border-r-p2"}`}
       >
         <span
-          className={`text-trim font-pixel font-bold text-[clamp(14px,1.2vw,32px)] ${accentOf(player)}`}
+          className={`text-trim font-pixel font-bold text-[1.44rem] ${accentOf(player)}`}
         >
           {name}
         </span>
@@ -145,11 +147,11 @@ export function PresetScreen({
   return (
     <div className="flex w-full flex-col gap-4 pb-3">
       <div className="flex justify-center">
-        <div className="flex w-[min(100%,1200px)] flex-col border-2 border-event bg-ink">
+        <div className="flex w-[min(100%,75rem)] flex-col border-2 border-event bg-ink">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-event bg-event/15 px-5 py-3">
             <span
               className="text-trim font-pixel font-bold tracking-widest text-event"
-              style={{ fontSize: "clamp(14px, 1.2vw, 30px)" }}
+              style={{ fontSize: "1.44rem" }}
             >
               ◆ {title}
             </span>
@@ -158,10 +160,10 @@ export function PresetScreen({
           <div className="flex flex-col gap-5 px-6 py-6">
             <div className="grid items-center gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-x-8">
               <div className="flex flex-col gap-4">
-                <span className="text-trim font-pixel font-bold text-bright text-[clamp(20px,2vw,50px)]">
+                <span className="text-trim font-pixel font-bold text-bright text-[2.4rem]">
                   {subtitle}
                 </span>
-                <span className="block leading-snug text-text-primary text-[clamp(14px,1.05vw,26px)]">
+                <span className="block leading-snug text-text-primary text-[1.26rem]">
                   A loss still costs agents from the squads you picked.
                 </span>
               </div>

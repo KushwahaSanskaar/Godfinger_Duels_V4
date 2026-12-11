@@ -98,30 +98,30 @@ function Slot({
 
   return (
     <div
-      className={`relative flex items-stretch h-[clamp(48px,3.6vw,136px)] overflow-hidden transition-transform duration-[250ms] ease-out ${peeking ? (isP1 ? "translate-x-3" : "-translate-x-3") : ""} ${showFilled ? `border-2 ${borderColor}` : picking ? "border-2 border-event" : filled ? "border-2 border-transparent" : nextUp ? "" : "opacity-40"}`}
+      className={`relative flex items-stretch h-[4.32rem] overflow-hidden transition-transform duration-[250ms] ease-out ${peeking ? (isP1 ? "translate-x-3" : "-translate-x-3") : ""} ${showFilled ? `border-2 ${borderColor}` : picking ? "border-2 border-event" : filled ? "border-2 border-transparent" : nextUp ? "" : "opacity-40"}`}
     >
       <div className="absolute inset-0 bg-unavailable" />
 
       {animating && <Wipe tone={isP1 ? "text-p1" : "text-p2"} duration={800} reverse={!isP1} />}
 
       <span
-        className={`text-trim relative z-10 text-[clamp(11px,0.85vw,32px)] text-text-muted flex-shrink-0 w-[clamp(20px,1.5vw,58px)] flex items-center font-sans ${isP1 ? "justify-start pl-[clamp(3px,0.4vw,16px)]" : "justify-end pr-[clamp(3px,0.4vw,16px)] order-last"}`}
+        className={`text-trim relative z-10 text-[1.02rem] text-text-muted flex-shrink-0 w-[1.8rem] flex items-center font-sans ${isP1 ? "justify-start pl-[0.48rem]" : "justify-end pr-[0.48rem] order-last"}`}
       >
         {slotNumber}
       </span>
 
       <div
-        className={`relative z-10 flex-1 flex flex-col justify-center px-[clamp(4px,0.55vw,22px)] ${isP1 ? "text-left" : "text-right"}`}
+        className={`relative z-10 flex-1 flex flex-col justify-center px-[0.66rem] ${isP1 ? "text-left" : "text-right"}`}
       >
         {stateLabel ? (
           <span
-            className={`text-trim font-pixel tracking-wider px-[clamp(5px,.5vw,14px)] py-[clamp(3px,.3vw,8px)] text-[clamp(9px,.7vw,26px)] ${isP1 ? "self-start" : "self-end"} ${picking ? "border-2 border-event bg-event text-ink" : "border-2 border-event bg-event/10 text-event"}`}
+            className={`text-trim font-pixel tracking-wider px-[0.6rem] py-[0.36rem] text-[0.875rem] ${isP1 ? "self-start" : "self-end"} ${picking ? "border-2 border-event bg-event text-ink" : "border-2 border-event bg-event/10 text-event"}`}
           >
             {stateLabel}
           </span>
         ) : (
           <p
-            className={`text-trim ${showFilled || showPending ? "text-[clamp(10px,0.78vw,30px)]" : "text-[clamp(12px,0.95vw,36px)]"} font-bold leading-none ${showPending && !showFilled ? "text-text-muted" : filled ? "text-text-primary" : "text-text-muted"} font-sans`}
+            className={`text-trim ${showFilled || showPending ? "text-[0.936rem]" : "text-[1.14rem]"} font-bold leading-none ${showPending && !showFilled ? "text-text-muted" : filled ? "text-text-primary" : "text-text-muted"} font-sans`}
           >
             {showFilled
               ? agent!.name
@@ -131,14 +131,14 @@ function Slot({
           </p>
         )}
         {(showFilled || showPending) && (
-          <p className="text-trim text-[clamp(9px,0.67vw,26px)] text-text-muted leading-none mt-[clamp(3px,0.45vw,16px)]">
+          <p className="text-trim text-[0.875rem] text-text-muted leading-none mt-[0.54rem]">
             {showFilled ? agent!.specialty : placeholder!.specialty}
           </p>
         )}
       </div>
 
       <div
-        className={`relative z-10 w-[clamp(66px,5vw,192px)] flex-shrink-0 overflow-hidden ${isP1 ? "order-last" : "order-first"}`}
+        className={`relative z-10 w-[6rem] flex-shrink-0 overflow-hidden ${isP1 ? "order-last" : "order-first"}`}
         style={{
           clipPath: isP1
             ? "polygon(0% 0%, 100% 0%, 100% 100%, 25% 100%)"
@@ -160,7 +160,7 @@ function Slot({
           />
         ) : (
           <span
-            className="text-trim absolute inset-0 flex items-center justify-center text-[clamp(38px,3.75vw,144px)] leading-none font-black text-text-primary"
+            className="text-trim absolute inset-0 flex items-center justify-center text-[4.5rem] leading-none font-black text-text-primary"
             style={{ fontFamily: "Lexend, sans-serif" }}
           >
             {pickNumber}
@@ -194,7 +194,6 @@ function PlayerList({
 }: PlayerListProps) {
   const isP1 = player === "p1";
   const accentColor = isP1 ? "#3A8EF6" : "#E63946";
-  const textColor = isP1 ? "text-p1" : "text-p2";
   const { animating: newlyFilled, revealed: newlyRevealed } =
     useNewlyFilledSlots(roster);
   const slots = Array.from(
@@ -204,9 +203,9 @@ function PlayerList({
   const nextEmptyIndex = roster.length;
 
   return (
-    <div className="flex flex-col gap-[clamp(4px,0.3vw,12px)]">
+    <div className="flex flex-col gap-[0.36rem]">
       <div
-        className={`relative mb-[clamp(4px,0.3vw,12px)] flex h-[clamp(30px,2vw,76px)] items-center justify-between overflow-hidden px-[clamp(10px,0.9vw,34px)] ${isP1 ? "pr-[clamp(20px,1.7vw,64px)]" : "flex-row-reverse pl-[clamp(20px,1.7vw,64px)]"}`}
+        className={`relative mb-[0.36rem] flex h-[2.4rem] items-center justify-between overflow-hidden px-[1.08rem] ${isP1 ? "pr-[2.04rem]" : "flex-row-reverse pl-[2.04rem]"}`}
         style={{
           backgroundColor: accentColor,
           clipPath: isP1
@@ -214,10 +213,10 @@ function PlayerList({
             : "polygon(7.5% 0%, 100% 0%, 100% 100%, 0% 100%)",
         }}
       >
-        <span className="text-trim font-sans font-bold text-ink text-[clamp(12px,0.95vw,36px)] tracking-tighest">
+        <span className="text-trim font-sans font-bold text-ink text-[1.14rem] tracking-tighest">
           {displayName.toUpperCase()}
         </span>
-        <span className="text-trim font-pixel text-ink text-[clamp(10px,0.75vw,28px)]">
+        <span className="text-trim font-pixel text-ink text-[0.9rem]">
           {String(roster.length).padStart(2, "0")}/{picksPerPlayer}
         </span>
       </div>

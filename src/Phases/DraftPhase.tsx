@@ -173,7 +173,7 @@ export function DraftPhase({
               onBurn(burnPlayer, a.id);
               onAgentSelect(null);
             }}
-            confirmLabel="DROP & BAN"
+            confirmLabel="BURN"
           />
         </Card>
       ) : inExtraBans && extraBans ? (

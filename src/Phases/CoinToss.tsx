@@ -62,12 +62,12 @@ export function CoinToss({
             ? "cursor-pointer transition-transform hover:scale-105 active:scale-95 focus-visible:scale-105"
             : "cursor-default"
         }`}
-        style={{ perspective: "600px" }}
+        style={{ perspective: "37.5rem" }}
       >
         <div
           style={{
-            width: "160px",
-            height: "160px",
+            width: "10rem",
+            height: "10rem",
             position: "relative",
             transformStyle: "preserve-3d",
             transform: `rotateY(${angle}deg)`,
@@ -85,11 +85,11 @@ export function CoinToss({
               borderRadius: "50%",
             }}
           >
-            <div className="absolute inset-[10px] flex flex-col items-center justify-center rounded-full border-2 border-event-light bg-plate">
+            <div className="absolute inset-[0.625rem] flex flex-col items-center justify-center rounded-full border-2 border-event-light bg-plate">
               <span className="text-trim font-pixel font-bold text-event text-3xl">
                 P1
               </span>
-              <span className="text-trim font-pixel text-event-light text-[10px] tracking-widest mt-3">
+              <span className="text-trim font-pixel text-event-light text-[0.875rem] tracking-widest mt-3">
                 HEADS
               </span>
             </div>
@@ -105,11 +105,11 @@ export function CoinToss({
               transform: "rotateY(180deg)",
             }}
           >
-            <div className="absolute inset-[10px] flex flex-col items-center justify-center rounded-full border-2 border-event-light bg-plate">
+            <div className="absolute inset-[0.625rem] flex flex-col items-center justify-center rounded-full border-2 border-event-light bg-plate">
               <span className="text-trim font-pixel font-bold text-event text-3xl">
                 P2
               </span>
-              <span className="text-trim font-pixel text-event-light text-[10px] tracking-widest mt-3">
+              <span className="text-trim font-pixel text-event-light text-[0.875rem] tracking-widest mt-3">
                 TAILS
               </span>
             </div>

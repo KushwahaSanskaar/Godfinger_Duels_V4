@@ -51,11 +51,11 @@ export function PhaseCutIn({ kicker, title, paused = false, onDone }: PhaseCutIn
       aria-live="polite"
       style={
         {
-          "--ci-main": "clamp(160px, 28vh, 380px)",
-          "--ci-back": "clamp(250px, 46vh, 620px)",
+          "--ci-main": "18.9rem",
+          "--ci-back": "31.05rem",
           "--ci-cut": "5vw",
           "--ci-over": "12vw",
-          "--ci-dither": "clamp(60px, 5.83vw, 224px)",
+          "--ci-dither": "6.996rem",
         } as CSSProperties
       }
     >
@@ -65,12 +65,12 @@ export function PhaseCutIn({ kicker, title, paused = false, onDone }: PhaseCutIn
       <div className="ci-shake absolute inset-0">
       {/* everything leans like the background seam */}
       <div className="absolute inset-0 flex items-center" style={{ transform: "rotate(-4deg)" }}>
-      <div className="ci-strike absolute inset-x-0 top-1/2 h-[clamp(2px,0.25vw,6px)] bg-event" />
+      <div className="ci-strike absolute inset-x-0 top-1/2 h-[0.3rem] bg-event" />
 
       {SPEED_LINES.map((line) => (
         <div
           key={line.top}
-          className="ci-speed absolute left-0 h-[clamp(2px,0.3vw,6px)] bg-event"
+          className="ci-speed absolute left-0 h-[0.36rem] bg-event"
           style={{ top: line.top, width: line.width, animationDelay: `${line.delay}ms` }}
         />
       ))}
@@ -81,12 +81,12 @@ export function PhaseCutIn({ kicker, title, paused = false, onDone }: PhaseCutIn
           style={{ top: "calc(50% - var(--ci-back) / 2)", height: "var(--ci-back)" }}
         >
           <div
-            className="absolute inset-y-0 flex flex-col justify-between overflow-hidden border-y-2 border-chrome-strong bg-chrome-fill py-[1.2vh]"
+            className="absolute inset-y-0 flex flex-col justify-between overflow-hidden border-y-2 border-chrome-strong bg-chrome-fill py-[0.81rem]"
             style={{
               left: "calc(-1 * var(--ci-over))",
               right: "calc(-1 * var(--ci-over))",
               clipPath: SLANT,
-              fontSize: "clamp(16px, 4.4vh, 60px)",
+              fontSize: "2.97rem",
             }}
           >
             <Marquee text={title} offset={0} />
@@ -97,7 +97,7 @@ export function PhaseCutIn({ kicker, title, paused = false, onDone }: PhaseCutIn
         {/* main band */}
         <div className="ci-band relative w-full" style={{ height: "var(--ci-main)" }}>
           <div
-            className="absolute inset-y-0 overflow-hidden border-y-[clamp(3px,0.4vw,8px)] border-event bg-plate"
+            className="absolute inset-y-0 overflow-hidden border-y-[length:round(0.48rem,1px)] border-event bg-plate"
             style={{
               left: "calc(-1 * var(--ci-over))",
               right: "calc(-1 * var(--ci-over))",
@@ -114,7 +114,7 @@ export function PhaseCutIn({ kicker, title, paused = false, onDone }: PhaseCutIn
               width: "calc(var(--ci-dither) + var(--ci-cut))",
               clipPath: SLANT,
               backgroundImage: DITHER,
-              backgroundSize: "clamp(10px, 0.83vw, 32px) clamp(10px, 0.83vw, 32px)",
+              backgroundSize: "0.996rem 0.996rem",
               backgroundPosition: "0 0, 0 50%, 50% -50%, -50% 0",
             }}
           />
@@ -130,20 +130,20 @@ export function PhaseCutIn({ kicker, title, paused = false, onDone }: PhaseCutIn
 
           {/* content stays level so the pixel font stays crisp */}
           <div
-            className="relative flex h-full flex-col items-center justify-center gap-[clamp(10px,1.6vh,26px)]"
+            className="relative flex h-full flex-col items-center justify-center gap-[1.08rem]"
             style={{ transform: "rotate(4deg)" }}
           >
             <span className="overflow-hidden">
               <span
                 className="ci-kicker text-trim block font-pixel tracking-[0.3em] text-event"
-                style={{ fontSize: "clamp(13px, 1.3vw, 34px)" }}
+                style={{ fontSize: "1.56rem" }}
               >
                 {kicker}
               </span>
             </span>
             <h2
               className="text-trim max-w-full whitespace-nowrap px-6 text-center font-pixel font-bold uppercase tracking-widest text-white"
-              style={{ fontSize: "clamp(34px, 6vw, 170px)" }}
+              style={{ fontSize: "7.2rem" }}
             >
               {Array.from(title).map((ch, i) => (
                 <span
@@ -155,7 +155,7 @@ export function PhaseCutIn({ kicker, title, paused = false, onDone }: PhaseCutIn
                 </span>
               ))}
             </h2>
-            <div className="ci-rule h-[clamp(3px,0.3vw,8px)] w-[clamp(80px,8vw,240px)] bg-event" />
+            <div className="ci-rule h-[0.36rem] w-[9.6rem] bg-event" />
           </div>
         </div>
       </div>

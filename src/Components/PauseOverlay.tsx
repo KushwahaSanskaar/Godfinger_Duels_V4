@@ -1,6 +1,6 @@
 import { PlayIcon } from "./Icons";
 const STRIPES =
-  "repeating-linear-gradient(135deg, #F5C518 0 14px, #141420 14px 28px)";
+  "repeating-linear-gradient(135deg, #F5C518 0 0.875rem, #141420 0.875rem 1.75rem)";
 const KEY =
   "text-trim inline-flex items-center justify-center border-2 border-chrome-strong bg-ink px-[0.7em] py-[0.55em] text-bright";
 
@@ -14,14 +14,14 @@ export function PauseOverlay() {
       aria-live="polite"
     >
       <div className="flex w-full flex-col border-y-4 border-event bg-plate">
-        <div className="h-[clamp(8px,0.6vw,16px)]" style={{ backgroundImage: STRIPES }} />
-        <div className="flex flex-col items-center gap-[clamp(18px,1.6vw,40px)] py-[clamp(28px,3vw,72px)]">
-          <span className="text-trim flex items-center gap-[0.6em] font-pixel font-bold tracking-widest text-bright text-[clamp(40px,4.5vw,120px)]">
+        <div className="h-[0.72rem]" style={{ backgroundImage: STRIPES }} />
+        <div className="flex flex-col items-center gap-[1.92rem] py-[3.6rem]">
+          <span className="text-trim flex items-center gap-[0.6em] font-pixel font-bold tracking-widest text-bright text-[5.4rem]">
             <span className="text-[0.4em] text-event">◆</span>
             PAUSED
             <span className="text-[0.4em] text-event">◆</span>
           </span>
-          <span className="flex items-center gap-[0.8em] font-pixel tracking-wider text-lavender-light text-[clamp(11px,0.9vw,22px)]">
+          <span className="flex items-center gap-[0.8em] font-pixel tracking-wider text-lavender-light text-[1.08rem]">
             <span className="text-trim">PRESS</span>
             <span className={KEY}>
               <PlayIcon />
@@ -31,7 +31,7 @@ export function PauseOverlay() {
             <span className="text-trim">TO RESUME</span>
           </span>
         </div>
-        <div className="h-[clamp(8px,0.6vw,16px)]" style={{ backgroundImage: STRIPES }} />
+        <div className="h-[0.72rem]" style={{ backgroundImage: STRIPES }} />
       </div>
     </div>
   );

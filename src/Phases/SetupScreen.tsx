@@ -18,26 +18,7 @@ const MODE_DETAILS: Record<Mode, { title: string; tag: string }> = {
 };
 
 const U = (n: number) => `calc(var(--setup-unit)*${n})`;
-const HEADING = "clamp(14px, 1.2vw, 30px)";
-
-function SectionHeading({
-  index,
-  children,
-}: {
-  index: string;
-  children: ReactNode;
-}) {
-  return (
-    <h2
-      className="text-trim mb-[calc(var(--setup-unit)*1.1)] font-pixel font-bold tracking-widest text-white"
-      style={{ fontSize: HEADING }}
-    >
-      <span className="text-event">{index}</span>
-      <span className="text-chrome-strong"> / </span>
-      {children}
-    </h2>
-  );
-}
+const HEADING = "1.44rem";
 
 function Chip({
   children,
@@ -67,7 +48,7 @@ export function SetupScreen({
     <main
       style={
         {
-          "--setup-unit": "clamp(12px, min(0.833vw, 1.48dvh), 32px)",
+          "--setup-unit": "0.999rem",
         } as CSSProperties
       }
       className="mx-auto flex min-h-[calc(100dvh-3rem)] w-full max-w-[min(96%,calc(var(--setup-unit)*90))] flex-col justify-center gap-[calc(var(--setup-unit)*1.5)] py-[calc(var(--setup-unit)*1)]"
@@ -152,7 +133,7 @@ export function SetupScreen({
             return (
               <Panel
                 key={player}
-                className={`flex min-w-0 flex-col gap-[calc(var(--setup-unit)*0.7)] p-[calc(var(--setup-unit)*1.6)] ${isP1 ? "border-l-[6px] border-l-p1 md:col-start-1 md:row-start-1" : "border-r-[6px] border-r-p2 md:col-start-3 md:row-start-1"}`}
+                className={`flex min-w-0 flex-col gap-[calc(var(--setup-unit)*0.7)] p-[calc(var(--setup-unit)*1.6)] ${isP1 ? "border-l-6 border-l-p1 md:col-start-1 md:row-start-1" : "border-r-6 border-r-p2 md:col-start-3 md:row-start-1"}`}
               >
                 <label
                   htmlFor={`setup-name-${player}`}
