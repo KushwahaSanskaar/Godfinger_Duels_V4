@@ -131,8 +131,10 @@ export default function App() {
               {game.phase === "setup" && (
                 <SetupScreen
                   mode={game.mode}
+                  timerMode={game.timerMode}
                   names={game.names}
                   onModeChange={game.setMode}
+                  onTimerModeChange={game.setTimerMode}
                   onNameChange={game.setName}
                   onStart={game.startGame}
                 />
@@ -299,6 +301,7 @@ export default function App() {
                   squadsConfirmed={game.squadsConfirmed}
                   grayedOut={game.grayedOut}
                   submitted={game.submitted}
+                  timerMode={game.timerMode}
                   isSquadEligible={game.isSquadEligible}
                   timeInputs={game.timeInputs}
                   onTimeChange={game.setTimeInput}

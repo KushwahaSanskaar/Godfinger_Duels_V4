@@ -151,7 +151,7 @@ export function PhaseCutIn({ kicker, title, paused = false, onDone }: PhaseCutIn
                   className="ci-letter inline-block"
                   style={{ "--i": i } as CSSProperties}
                 >
-                  {ch === " " ? " " : ch}
+                  {ch === " " ? "\u00A0" : ch}
                 </span>
               ))}
             </h2>

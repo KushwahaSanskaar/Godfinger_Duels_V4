@@ -37,7 +37,7 @@ function side(name: string, isViewer: boolean) {
   return {
     you: isViewer,
     Name: isViewer ? "You" : name,
-    poss: isViewer ? "your" : `${name}’s`,
+    poss: isViewer ? "your" : `${name}'s`,
     their: isViewer ? "your" : "their",
   };
 }
@@ -127,7 +127,7 @@ export const AFFIXES: AffixDef[] = [
     title: "Spell of Necromancy",
     polarity: "positive",
     ready: true,
-    desc: "Sacrifice 2 Agents in your roster to revive 2 eliminated Agents from either player’s graveyard. Revived Agents cannot both be placed in the next squad.",
+    desc: "Sacrifice 2 Agents in your roster to revive 2 eliminated Agents from either player's graveyard. Revived Agents cannot both be placed in the next squad.",
   },
   {
     id: "frozen-assets",

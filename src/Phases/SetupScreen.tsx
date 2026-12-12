@@ -1,13 +1,15 @@
 import type { CSSProperties, ReactNode } from "react";
-import { ArrowIcon } from "../Components/Icons";
+import { ArrowIcon, InfoIcon } from "../Components/Icons";
 import { Panel } from "../Components/Panel";
 import { MODES } from "../Data/modes";
-import type { Mode, PlayerId } from "../types";
+import type { Mode, PlayerId, TimerMode } from "../types";
 
 interface SetupScreenProps {
   mode: Mode;
+  timerMode: TimerMode;
   names: { p1: string; p2: string };
   onModeChange: (m: Mode) => void;
+  onTimerModeChange: (m: TimerMode) => void;
   onNameChange: (player: PlayerId, value: string) => void;
   onStart: () => void;
 }
@@ -18,7 +20,20 @@ const MODE_DETAILS: Record<Mode, { title: string; tag: string }> = {
 };
 
 const U = (n: number) => `calc(var(--setup-unit)*${n})`;
-const HEADING = "1.44rem";
+
+const TIMER_MODES: { key: TimerMode; label: string; note?: string; tip: string }[] = [{
+  key: "concurrent",
+  label: "CONCURRENT",
+  note: "(DEFAULT)",
+  tip: `Both players fight at the same time on one clock.`,
+},
+{
+  key: "consecutive",
+  label: "CONSECUTIVE",
+  note: "(RECOMMENDED FOR STREAMING)",
+  tip: `Players fight one after the other, each on their own clock.`,
+},
+];
 
 function Chip({
   children,
@@ -39,8 +54,10 @@ function Chip({
 
 export function SetupScreen({
   mode,
+  timerMode,
   names,
   onModeChange,
+  onTimerModeChange,
   onNameChange,
   onStart,
 }: SetupScreenProps) {
@@ -77,11 +94,10 @@ export function SetupScreen({
                 type="button"
                 aria-pressed={selected}
                 onClick={() => onModeChange(key)}
-                className={`flex min-w-0 flex-col gap-[calc(var(--setup-unit)*1.2)] border-2 p-[calc(var(--setup-unit)*1.8)] text-left transition-colors duration-150 focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-event ${
-                  selected
-                    ? "border-event bg-event-plate"
-                    : "border-chrome bg-plate hover:border-chrome-strong hover:bg-chrome-fill"
-                }`}
+                className={`flex min-w-0 flex-col gap-[calc(var(--setup-unit)*1.2)] border-2 p-[calc(var(--setup-unit)*1.8)] text-left transition-colors duration-150 focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-event ${selected
+                  ? "border-event bg-event-plate"
+                  : "border-chrome bg-plate hover:border-chrome-strong hover:bg-chrome-fill"
+                  }`}
               >
                 <div className="flex w-full items-center justify-between gap-3">
                   <span
@@ -126,6 +142,67 @@ export function SetupScreen({
         </div>
       </section>
 
+      <div className="flex items-center justify-center gap-[calc(var(--setup-unit)*0.85)]">
+        <span
+          className="text-trim font-pixel tracking-widest text-lavender-light"
+          style={{ fontSize: U(0.95) }}
+        >
+          FIGHT TIMER
+        </span>
+        <div className="flex" role="group" aria-label="Fight timer">
+          {TIMER_MODES.map(({ key, label }) => {
+            const selected = timerMode === key;
+            return (
+              <button
+                key={key}
+                type="button"
+                aria-pressed={selected}
+                onClick={() => onTimerModeChange(key)}
+                className={`text-trim border-2 px-[0.9em] py-[0.6em] font-pixel tracking-widest transition-colors duration-150 focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-event ${selected
+                  ? "border-event bg-event-plate text-event"
+                  : "border-chrome bg-plate text-lavender hover:border-chrome-strong hover:bg-chrome-fill"
+                  }`}
+                style={{ fontSize: U(0.95) }}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
+        <span
+          className="group relative flex text-lavender-light"
+          style={{ fontSize: U(1.1) }}
+          tabIndex={0}
+          aria-label="Fight timer rules"
+        >
+          <InfoIcon />
+          <span
+            role="tooltip"
+            className="pointer-events-none absolute left-1/2 top-full z-30 mt-[0.4em] hidden w-[calc(var(--setup-unit)*28)] -translate-x-1/2 flex-col gap-[calc(var(--setup-unit)*0.9)] border-2 border-chrome-strong bg-ink px-[calc(var(--setup-unit)*1)] py-[calc(var(--setup-unit)*0.9)] group-hover:flex group-focus:flex"
+          >
+            {TIMER_MODES.map(({ key, label, note, tip }) => (
+              <span key={key} className="flex flex-col gap-[calc(var(--setup-unit)*0.5)]">
+                <span
+                  className={`text-trim font-pixel tracking-widest ${timerMode === key ? "text-event" : "text-lavender-light"}`}
+                  style={{ fontSize: U(0.85) }}
+                >
+                  ◆ {label}
+                  <span className="ml-[0.8em] text-lavender" style={{ fontSize: "0.8em" }}>
+                    {note}
+                  </span>
+                </span>
+                <span
+                  className="font-sans leading-snug text-text-primary"
+                  style={{ fontSize: U(1) }}
+                >
+                  {tip}
+                </span>
+              </span>
+            ))}
+          </span>
+        </span>
+      </div>
+
       <section aria-labelledby="setup-players-heading">
         <div className="grid grid-cols-1 items-stretch gap-[calc(var(--setup-unit)*0.85)] md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
           {(["p1", "p2"] as PlayerId[]).map((player) => {
@@ -155,7 +232,7 @@ export function SetupScreen({
             );
           })}
           <div className="flex items-center justify-center md:col-start-2 md:row-start-1">
-            <span className="text-trim px-[calc(var(--setup-unit)*0.6)] font-pixel text-[calc(var(--setup-unit)*1.8)] font-bold tracking-widest text-lavender-light">
+            <span className="text-trim px-[calc(var(--setup-unit)*0.6)] font-pixel text-[calc(var(--setup-unit)*1.8)] font-bold tracking-widest text-white">
               VS
             </span>
           </div>

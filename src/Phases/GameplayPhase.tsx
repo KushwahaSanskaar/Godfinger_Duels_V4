@@ -8,6 +8,7 @@ import type {
   RoundEffects,
   RoundLogEntry,
   RoundStage,
+  TimerMode,
 } from "../types";
 import type { Boss } from "../Data/bosses";
 import type { ModifierDef } from "../Data/Events/universalModifiers";
@@ -43,6 +44,7 @@ interface GameplayPhaseProps {
   squadsConfirmed: Record<PlayerId, boolean>;
   grayedOut: Record<PlayerId, Record<string, number>>;
   submitted: Record<PlayerId, boolean>;
+  timerMode: TimerMode;
   isSquadEligible: (player: PlayerId, agentId: string) => boolean;
   timeInputs: Record<PlayerId, { minutes: string; seconds: string }>;
   onTimeChange: (
@@ -51,7 +53,7 @@ interface GameplayPhaseProps {
     value: string,
   ) => void;
   onConfirmTime: (player: PlayerId) => void;
-  onTimeout: () => void;
+  onTimeout: (player?: PlayerId) => void;
   pendingRemoval: PendingRemoval | null;
   removalSelection: string[];
   onToggleRemoval: (agentId: string) => void;
@@ -125,6 +127,7 @@ export function GameplayPhase({
   squadsConfirmed,
   grayedOut,
   submitted,
+  timerMode,
   isSquadEligible,
   timeInputs,
   onTimeChange,
@@ -359,6 +362,7 @@ export function GameplayPhase({
         lossPenalty={lossPenalty}
         timeInputs={timeInputs}
         submitted={submitted}
+        timerMode={timerMode}
         onTimeChange={onTimeChange}
         onConfirmTime={onConfirmTime}
         onTimeout={onTimeout}

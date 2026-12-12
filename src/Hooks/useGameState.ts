@@ -4,6 +4,7 @@ import type {
   Phase,
   PlayerId,
   Mode,
+  TimerMode,
   DraftQueueItem,
   RoundLogEntry,
   RoundStage,
@@ -162,6 +163,7 @@ export function useGameState() {
   }
 
   const [mode, setModeState] = useTracked<Mode>("standard");
+  const [timerMode, setTimerMode] = useTracked<TimerMode>("concurrent");
   const [phase, setPhase] = useTracked<Phase>("setup");
   const [names, setNames] = useTracked<{ p1: string; p2: string }>({
     p1: "",
@@ -1553,15 +1555,16 @@ export function useGameState() {
     finalizeRound(loser, t1, t2, "score");
   }
 
-  function handleTimeout() {
+  // A player timing out is treated as a loss by default
+  function handleTimeout(player?: PlayerId) {
     if (submitted.p1 && submitted.p2) return;
 
-    if (!submitted.p1 && !submitted.p2) {
+    if (!player && !submitted.p1 && !submitted.p2) {
       finalizeDoubleLoss();
       return;
     }
 
-    const loser: PlayerId = submitted.p1 ? "p2" : "p1";
+    const loser: PlayerId = player ?? (submitted.p1 ? "p2" : "p1");
     const t1 =
       submitted.p1 && hasTime(timeInputs.p1) ? timeSeconds(timeInputs.p1) : 0;
     const t2 =
@@ -2100,7 +2103,7 @@ export function useGameState() {
               candidates: c,
               min: n,
               max: n,
-              label: `CHOOSE ${n} AGENT${n > 1 ? "S" : ""} FROM ${displayName(target).toUpperCase()}’S ROSTER TO FREEZE`,
+              label: `CHOOSE ${n} AGENT${n > 1 ? "S" : ""} FROM ${displayName(target).toUpperCase()}'S ROSTER TO FREEZE`,
             }
           : wasted("NO EFFECT — there is nobody left to freeze.");
       }
@@ -2547,6 +2550,7 @@ export function useGameState() {
 
   return {
     mode,
+    timerMode,
     phase,
     draftTurnKey,
     names,
@@ -2651,6 +2655,7 @@ export function useGameState() {
     acknowledgeReveal,
 
     setMode,
+    setTimerMode,
     setName,
     startGame,
     tossCoin,

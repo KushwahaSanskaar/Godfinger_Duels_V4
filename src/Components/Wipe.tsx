@@ -63,7 +63,7 @@ export function Wipe({ tone, duration, reverse = false, label }: WipeProps) {
                   className="wipe-letter inline-block"
                   style={{ animationDelay: `${impact + 40 + i * 24}ms` }}
                 >
-                  {ch === " " ? " " : ch}
+                  {ch === " " ? "\u00A0" : ch}
                 </span>
               ))}
             </span>

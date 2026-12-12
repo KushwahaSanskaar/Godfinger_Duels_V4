@@ -103,6 +103,7 @@ export interface PendingRemoval {
 }
 
 export type Mode = keyof typeof MODES;
+export type TimerMode = "concurrent" | "consecutive";
 
 // ---- Between-round screens (affixes + universal modifiers) ----
 

@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import type { Agent, PendingRemoval, PlayerId } from "../types";
+import type { Agent, PendingRemoval, PlayerId, TimerMode } from "../types";
 import { agentFullArtUrl } from "../Logic/agentArt";
 import { AgentCard } from "../Components/AgentCard";
 import { Notice } from "../Components/Notice";
@@ -30,13 +30,14 @@ interface ScoreSubmitProps {
   morphs: Record<PlayerId, Record<string, string>>; // Soul Stone / Invitation forms, per squad owner
   timeInputs: Record<PlayerId, { minutes: string; seconds: string }>;
   submitted: Record<PlayerId, boolean>;
+  timerMode: TimerMode;
   onTimeChange: (
     player: PlayerId,
     field: "minutes" | "seconds",
     value: string,
   ) => void;
   onConfirmTime: (player: PlayerId) => void;
-  onTimeout: () => void;
+  onTimeout: (player?: PlayerId) => void;
   pendingRemoval: PendingRemoval | null;
   removalSelection: string[];
   onToggleRemoval: (agentId: string) => void;
@@ -150,24 +151,36 @@ function BossBar({
 
 const twoDigits = (value: string) => value.replace(/\D/g, "").slice(0, 2);
 
+// waiting: a consecutive fight where the other player is still up first.
+type EntryState = "open" | "waiting" | "locked";
+
+const ENTRY_LABEL: Record<EntryState, string> = {
+  open: "CONFIRM TIME",
+  waiting: "UP NEXT",
+  locked: "LOCKED IN",
+};
+
 function TimeEntry({
   player,
   input,
-  locked,
+  state,
   onTimeChange,
   onConfirmTime,
 }: {
   player: PlayerId;
   input: { minutes: string; seconds: string };
-  locked: boolean;
+  state: EntryState;
   onTimeChange: (p: PlayerId, f: "minutes" | "seconds", v: string) => void;
   onConfirmTime: (p: PlayerId) => void;
 }) {
+  const locked = state !== "open";
   // Confirm only works once a time is typed in (and not again if it is cleared).
   const canConfirm = !locked && hasTime(input);
+  // Up next: the inputs are hidden but keep the row's height, and the button covers the row.
+  const waiting = state === "waiting";
   return (
-    <div className="flex items-stretch gap-4 px-5 pb-4">
-      <div className="flex items-center gap-2 text-[2.16rem]">
+    <div className="relative flex items-stretch gap-4 px-5 pb-4">
+      <div className={`flex items-center gap-2 text-[2.16rem] ${waiting ? "invisible" : ""}`}>
         <input
           type="text"
           inputMode="numeric"
@@ -195,14 +208,14 @@ function TimeEntry({
       <button
         onClick={() => onConfirmTime(player)}
         disabled={!canConfirm}
-        className={`${BUTTON} flex-1 ${locked
+        className={`${BUTTON} ${waiting ? "absolute inset-x-5 bottom-4 top-0" : "flex-1"} ${state === "locked"
           ? "border-2 border-event bg-event/10 text-event"
           : canConfirm
             ? GOLD_BUTTON
             : DISABLED_BUTTON
           }`}
       >
-        {locked ? "LOCKED IN" : "CONFIRM TIME"}
+        {ENTRY_LABEL[state]}
       </button>
     </div>
   );
@@ -272,7 +285,7 @@ function RemovalPanel({
   ].filter(Boolean);
 
   return (
-    <div className="mx-5 mb-4 flex flex-col gap-3 border-2 border-event bg-event-plate p-4">
+    <div className="mx-5 mb-4 flex flex-1 flex-col gap-3 border-2 border-event bg-event-plate p-4">
       <div className="flex items-center justify-between gap-4">
         <span className="text-trim font-pixel tracking-wider text-event text-[1.08rem]">
           ◆ REMOVE {pendingRemoval.count} AGENT
@@ -359,7 +372,7 @@ function PlayerColumn({
   morphs,
   immune,
   input,
-  locked,
+  entryState,
   displayName,
   onTimeChange,
   onConfirmTime,
@@ -381,7 +394,7 @@ function PlayerColumn({
   morphs: Record<string, string>; // item id -> agent it became
   immune: Record<PlayerId, string[]>; // Overtime Contract agents
   input: { minutes: string; seconds: string };
-  locked: boolean;
+  entryState: EntryState;
   displayName: (p: PlayerId | null) => string;
   onTimeChange: (p: PlayerId, f: "minutes" | "seconds", v: string) => void;
   onConfirmTime: (p: PlayerId) => void;
@@ -430,8 +443,10 @@ function PlayerColumn({
       )}
     </div>
   );
+  // The column is a subgrid of the two-player grid (header / notices / squad / roster),
+  // so both players' rosters start at the same height whatever sits above them.
   return (
-    <Panel className="flex min-w-0 flex-col">
+    <Panel className="row-span-4 grid min-w-0 grid-rows-subgrid">
       {/* PLAYER HEADER */}
       <div
         className={`flex items-center px-5 py-3 ${isP1 ? "border-l-6 border-l-p1" : "justify-end border-r-6 border-r-p2"}`}
@@ -439,127 +454,132 @@ function PlayerColumn({
         {name}
       </div>
 
-      {(swapped || reformatted || penalty > 0) && (
-        <div className="flex flex-col gap-3 px-5 pt-2">
-          {reformatted && (
-            <Notice
-              className="border-event bg-event-plate text-event-light"
-              title="REFORMATTING"
-              icon="◆"
-            >
-              Team order was shuffled
-            </Notice>
-          )}
-          {swapped && (
-            <Notice
-              className="border-event bg-event-plate text-event-light"
-              title="ARMORY SWAP"
-              icon="◆"
-            >
-              Playing {displayName(isP1 ? "p2" : "p1")}’s squad
-            </Notice>
-          )}
-          {penalty > 0 && (
-            <Notice
-              className="border-p2 bg-ink text-p2-alt2"
-              title="LAG SPIKE"
-            >
-              +{penalty}s added to your time
-            </Notice>
-          )}
-        </div>
-      )}
-
-      {/* ROUND SQUAD */}
-      <div className="grid grid-cols-3 gap-3 px-5 py-4">
-        {Array.from({ length: Math.max(squad.length, 3) }, (_, i) => i).map(
-          (index) => {
-            const agent = selectedAgents[index];
-            const shown = agent ? displayForm(agent, morphs, pool) : null;
-            return (
-              <div
-                key={index}
-                className={`relative min-w-0 ${pendingRemoval ? "h-[14rem]" : "h-[21rem]"} ${agent ? background : "bg-chrome"}`}
-                style={{ ...CHAMFER_VARS, clipPath: CHAMFER }}
+      <div>
+        {(swapped || reformatted || penalty > 0) && (
+          <div className="flex flex-col gap-3 px-5 pt-2">
+            {reformatted && (
+              <Notice
+                className="border-event bg-event-plate text-event-light"
+                title="REFORMATTING"
+                icon="◆"
               >
-                <div
-                  className={`absolute inset-[round(0.125rem,1px)] overflow-hidden ${agent ? "bg-chrome" : "bg-chrome-fill"}`}
-                  style={{ clipPath: CHAMFER_INNER, backgroundImage: EMPTY_TEXTURE }}
-                >
-                  {agent && shown ? (
-                    <>
-                      <img
-                        src={agentFullArtUrl(shown.agent)}
-                        alt={shown.agent.name}
-                        loading="eager"
-                        draggable={false}
-                        className="absolute inset-0 h-full w-full object-cover object-top"
-                      />
-                      <div className="absolute inset-x-0 bottom-0 flex flex-col">
-                        {squadOvertime.includes(agent.id) && (
-                          <span
-                            className={FORM_STRIP}
-                            style={{ fontSize: TAG_SIZE }}
-                          >
-                            ◆ OVERTIME
-                          </span>
-                        )}
-                        {isMorphItem(agent.id) && shown.via && (
-                          <span
-                            className={FORM_STRIP}
-                            style={{ fontSize: TAG_SIZE }}
-                          >
-                            ◆ {shown.via.toUpperCase()}
-                          </span>
-                        )}
-                        <div className={`px-2 py-[1em] text-center ${background}`}>
-                          <span className="text-trim break-words font-mono text-[1.5rem] font-bold leading-none text-ink">
-                            {shown!.agent.name}
-                          </span>
-                        </div>
-                      </div>
-                    </>
-                  ) : (
-                    <div className="absolute inset-0 flex items-center justify-center">
-                      <span className="text-trim font-pixel text-lavender text-[0.875rem]">
-                        NO AGENT
-                      </span>
-                    </div>
-                  )}
-                </div>
-              </div>
-            );
-          },
+                Team order was shuffled
+              </Notice>
+            )}
+            {swapped && (
+              <Notice
+                className="border-event bg-event-plate text-event-light"
+                title="ARMORY SWAP"
+                icon="◆"
+              >
+                Playing {displayName(isP1 ? "p2" : "p1")}'s squad
+              </Notice>
+            )}
+            {penalty > 0 && (
+              <Notice
+                className="border-p2 bg-ink text-p2-alt2"
+                title="LAG SPIKE"
+              >
+                +{penalty}s added to your time
+              </Notice>
+            )}
+          </div>
         )}
+
       </div>
 
-      {/* TIME / REMOVAL */}
-      {isRemoving ? (
-        <RemovalPanel
-          player={player}
-          roster={roster}
-          overtime={immune[player]}
-          preset={preset}
-          pendingRemoval={pendingRemoval}
-          removalSelection={removalSelection}
-          onToggleRemoval={onToggleRemoval}
-          onConfirmRemoval={onConfirmRemoval}
-        />
-      ) : pendingRemoval ? (
-        <div className="mx-5 mb-4 flex items-center justify-center border-2 border-chrome bg-chrome-fill py-5">
-          <span className="text-trim font-pixel tracking-widest text-lavender text-[1.08rem]">
-            AWAITING REMOVAL
-          </span>
+      <div className="flex flex-col">
+        {/* ROUND SQUAD */}
+        <div className="grid grid-cols-3 gap-3 px-5 py-4">
+          {Array.from({ length: Math.max(squad.length, 3) }, (_, i) => i).map(
+            (index) => {
+              const agent = selectedAgents[index];
+              const shown = agent ? displayForm(agent, morphs, pool) : null;
+              return (
+                <div
+                  key={index}
+                  className={`relative min-w-0 ${isRemoving ? "h-[14rem]" : "h-[21rem]"} ${agent ? background : "bg-chrome"}`}
+                  style={{ ...CHAMFER_VARS, clipPath: CHAMFER }}
+                >
+                  <div
+                    className={`absolute inset-[round(0.125rem,1px)] overflow-hidden ${agent ? "bg-chrome" : "bg-chrome-fill"}`}
+                    style={{ clipPath: CHAMFER_INNER, backgroundImage: EMPTY_TEXTURE }}
+                  >
+                    {agent && shown ? (
+                      <>
+                        <img
+                          src={agentFullArtUrl(shown.agent)}
+                          alt={shown.agent.name}
+                          loading="eager"
+                          draggable={false}
+                          className="absolute inset-0 h-full w-full object-cover object-top"
+                        />
+                        <div className="absolute inset-x-0 bottom-0 flex flex-col">
+                          {squadOvertime.includes(agent.id) && (
+                            <span
+                              className={FORM_STRIP}
+                              style={{ fontSize: TAG_SIZE }}
+                            >
+                              ◆ OVERTIME
+                            </span>
+                          )}
+                          {isMorphItem(agent.id) && shown.via && (
+                            <span
+                              className={FORM_STRIP}
+                              style={{ fontSize: TAG_SIZE }}
+                            >
+                              ◆ {shown.via.toUpperCase()}
+                            </span>
+                          )}
+                          <div className={`px-2 py-[1em] text-center ${background}`}>
+                            <span className="text-trim break-words font-mono text-[1.5rem] font-bold leading-none text-ink">
+                              {shown!.agent.name}
+                            </span>
+                          </div>
+                        </div>
+                      </>
+                    ) : (
+                      <div className="absolute inset-0 flex items-center justify-center">
+                        <span className="text-trim font-pixel text-lavender text-[0.875rem]">
+                          NO AGENT
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              );
+            },
+          )}
         </div>
-      ) : (
-        <TimeEntry
-          player={player}
-          input={input}
-          locked={locked}
-          onTimeChange={onTimeChange}
-          onConfirmTime={onConfirmTime}
-        />
-      )}
+
+        {/* TIME / REMOVAL */}
+        {isRemoving ? (
+          <RemovalPanel
+            player={player}
+            roster={roster}
+            overtime={immune[player]}
+            preset={preset}
+            pendingRemoval={pendingRemoval}
+            removalSelection={removalSelection}
+            onToggleRemoval={onToggleRemoval}
+            onConfirmRemoval={onConfirmRemoval}
+          />
+        ) : pendingRemoval ? (
+          <div className="mx-5 mb-4 flex flex-1 items-center justify-center border-2 border-chrome bg-chrome-fill py-5">
+            <span className="text-trim font-pixel tracking-widest text-lavender text-[1.08rem]">
+              AWAITING REMOVAL
+            </span>
+          </div>
+        ) : (
+          <TimeEntry
+            player={player}
+            input={input}
+            state={entryState}
+            onTimeChange={onTimeChange}
+            onConfirmTime={onConfirmTime}
+          />
+        )}
+      </div>
 
       {/* ROSTER */}
       <Panel className="mx-5 mb-5 p-4">
@@ -605,6 +625,7 @@ export function ScoreSubmit({
   morphs,
   timeInputs,
   submitted,
+  timerMode,
   onTimeChange,
   onConfirmTime,
   onTimeout,
@@ -619,19 +640,37 @@ export function ScoreSubmit({
   const squadLookup = [...rosters.p1, ...rosters.p2, ...pool];
   const resolved = !!pendingRemoval || (submitted.p1 && submitted.p2);
 
-  // Once one player locks in, the other is capped to the sudden-death window.
+  // Consecutive: who fights first alternates each round (P1 on odd rounds), then
+  // the other player gets a fresh clock.
+  const consecutive = timerMode === "consecutive";
+  const first: PlayerId = round % 2 === 1 ? "p1" : "p2";
+  const second: PlayerId = first === "p1" ? "p2" : "p1";
+  const fighter: PlayerId = submitted[first] ? second : first;
+
+  // Concurrent: once one player locks in, the other is capped to the sudden-death window.
   const [suddenDeath, setSuddenDeath] = useState(false);
   const total = suddenDeath
     ? TIMER_CONFIG.scoreSuddenDeathSeconds
     : TIMER_CONFIG.scoreTotalSeconds;
-  const turnKey = `score-${round}-${suddenDeath ? "sudden" : "full"}`;
-  const timeLeft = useTurnTimer(total, turnKey, !resolved, onTimeout);
+  const turnKey = consecutive
+    ? `score-${round}-${fighter}`
+    : `score-${round}-${suddenDeath ? "sudden" : "full"}`;
+  const timeLeft = useTurnTimer(total, turnKey, !resolved, () =>
+    onTimeout(consecutive ? fighter : undefined),
+  );
+
+  function entryState(player: PlayerId): EntryState {
+    if (submitted[player]) return "locked";
+    if (consecutive && player !== fighter) return "waiting";
+    return "open";
+  }
 
   function handleConfirmTime(player: PlayerId) {
     if (!hasTime(timeInputs[player])) return; // nothing entered: don't start the countdown
     onConfirmTime(player);
     const opponent: PlayerId = player === "p1" ? "p2" : "p1";
     if (
+      !consecutive &&
       !submitted[opponent] &&
       timeLeft > TIMER_CONFIG.scoreSuddenDeathSeconds
     ) {
@@ -653,7 +692,7 @@ export function ScoreSubmit({
         displayName={displayName}
       />
 
-      <div className="grid w-full grid-cols-1 items-stretch gap-6 lg:grid-cols-2 lg:gap-x-[8.4rem]">
+      <div className="grid w-full grid-cols-1 items-stretch gap-x-6 lg:grid-cols-2 lg:gap-x-[8.4rem]">
         {(["p1", "p2"] as PlayerId[]).map((player) => (
           <PlayerColumn
             key={player}
@@ -670,7 +709,7 @@ export function ScoreSubmit({
             morphs={morphs[player]}
             immune={immune}
             input={timeInputs[player]}
-            locked={submitted[player]}
+            entryState={entryState(player)}
             displayName={displayName}
             onTimeChange={onTimeChange}
             onConfirmTime={handleConfirmTime}

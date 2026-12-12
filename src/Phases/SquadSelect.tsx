@@ -462,7 +462,7 @@ function SquadColumn({
         {horizontal && (
           <InfoChip
             label="HORIZONTAL INVESTMENT"
-            tip="Agents who have already played can’t be re-deployed until the rest of the roster has played."
+            tip="Agents who have already played can't be re-deployed until the rest of the roster has played."
             tone="border-p2-alt2 text-p2-alt2"
             align={isP1 ? "left" : "right"}
           />
