@@ -1,7 +1,6 @@
 import { Agent } from "../types";
 import { agentArtUrl } from "../Logic/agentArt";
 import { HourglassIcon } from "./Icons";
-import { uiScale } from "../Logic/scale";
 
 interface AgentCardProps {
   agent: Agent;
@@ -31,11 +30,8 @@ export function AgentCard({
   cooldownUsable = false,
 }: AgentCardProps) {
   const imagePath = agentArtUrl(agent);
-  const ui = uiScale();
-  const designSize = size / ui;
-  const scale = Math.max(1, designSize / 112);
-  const borderWidth =
-    Math.max(1, Math.round((designSize >= 180 ? Math.min(9, Math.round(designSize / 28)) : 4) * ui));
+  const scale = Math.max(1, size / 112);
+  const borderWidth = size >= 180 ? Math.min(9, Math.round(size / 28)) : 4;
 
   // "unavailable" still governs whether the card is clickable - cooldown
   // just changes how that state is DRAWN, so a cooldown agent doesn't
@@ -61,10 +57,10 @@ export function AgentCard({
 
       case "mirror":
         borderStyle = {
-          borderTop: "round(0.25rem, 1px) solid #3A8EF6",
-          borderLeft: "round(0.25rem, 1px) solid #3A8EF6",
-          borderBottom: "round(0.25rem, 1px) solid #E63946",
-          borderRight: "round(0.25rem, 1px) solid #E63946",
+          borderTop: "4px solid #3A8EF6",
+          borderLeft: "4px solid #3A8EF6",
+          borderBottom: "4px solid #E63946",
+          borderRight: "4px solid #E63946",
         };
         break;
 
@@ -110,9 +106,9 @@ export function AgentCard({
         <div
           className="text-trim absolute right-0 top-0 z-20 flex items-center bg-ink font-pixel leading-none text-lavender-light"
           style={{
-            fontSize: Math.max(8, Math.round(10 * scale)) * ui,
-            padding: `${Math.round(5 * scale * ui)}px ${Math.round(6 * scale * ui)}px`,
-            gap: Math.round(4 * scale * ui),
+            fontSize: Math.max(8, Math.round(10 * scale)),
+            padding: `${Math.round(5 * scale)}px ${Math.round(6 * scale)}px`,
+            gap: Math.round(4 * scale),
           }}
           title={`On cooldown for ${cooldown} more round${cooldown > 1 ? "s" : ""}`}
         >
@@ -150,7 +146,7 @@ export function AgentCard({
         >
           <span
             className="text-trim text-event font-pixel font-bold tracking-[-0.12em]"
-            style={{ fontSize: `clamp(0.438rem, ${size * 0.2}px, 3.625rem)` }}
+            style={{ fontSize: `clamp(7px, ${size * 0.2}px, 58px)` }}
           >
             {confirmLabel}
           </span>
@@ -160,11 +156,11 @@ export function AgentCard({
       {/* Ban X Overlay */}
       {banned && (
         <div
-          className="absolute left-[-20%] right-[-20%] top-[34%] z-10 flex h-[32%] -rotate-12 items-center justify-center bg-ink/90 outline outline-3 outline-p2"
+          className="absolute left-[-20%] right-[-20%] top-[34%] z-10 flex h-[32%] -rotate-12 items-center justify-center bg-ink/90 outline outline-[3px] outline-p2"
         >
           <span
             className="text-trim font-pixel font-bold tracking-[-0.12em] text-p2-alt2"
-            style={{ fontSize: `clamp(0.438rem, ${size * 0.2}px, 3.25rem)` }}          >
+            style={{ fontSize: `clamp(7px, ${size * 0.2}px, 52px)` }}          >
             BANNED
           </span>
         </div>

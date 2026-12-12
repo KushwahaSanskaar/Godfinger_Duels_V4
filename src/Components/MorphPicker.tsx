@@ -5,7 +5,6 @@ import { CLASS_GROUPS } from "../Data/modes";
 import { AgentCard } from "./AgentCard";
 import { Panel } from "./Panel";
 import { CloseIcon } from "./Icons";
-import { uiScale } from "../Logic/scale";
 
 interface MorphPickerProps {
   item: Agent; // the Soul Stone / Invitation being used
@@ -20,7 +19,7 @@ interface MorphPickerProps {
 }
 
 const TEXTURE =
-  "repeating-linear-gradient(135deg, transparent 0 0.625rem, rgba(255,255,255,0.05) 0.625rem 0.75rem)";
+  "repeating-linear-gradient(135deg, transparent 0 10px, rgba(255,255,255,0.05) 10px 12px)";
 
 
 function useCardSize() {
@@ -30,8 +29,7 @@ function useCardSize() {
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
   }, []);
-  const s = uiScale(); // the card size is worked out at 1920x1080, then scaled
-  return Math.round(Math.max(72, Math.min((width / s) * 0.055, 150)) * s);
+  return Math.round(Math.max(72, Math.min(width * 0.055, 150)));
 }
 
 // Popup for Soul Stone / Soul Stone+ / Invitations. Click an agent, then confirm.
@@ -75,43 +73,43 @@ export function MorphPicker({
       aria-label={`${item.name}: choose an agent`}
     >
       <Panel
-        className={`flex max-h-[88vh] w-[93.75rem] flex-col border-l-6 ${isP1 ? "border-l-p1" : "border-l-p2"}`}
+        className={`flex max-h-[88vh] w-[min(94vw,1500px)] flex-col border-l-[6px] ${isP1 ? "border-l-p1" : "border-l-p2"}`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between gap-6 border-b-2 border-chrome px-6 py-5">
           <div className="flex min-w-0 flex-col gap-3">
             <div className="flex items-center gap-3">
               <span
-                className={`text-trim px-[0.7em] py-[0.5em] font-pixel font-bold text-ink text-[0.9rem] ${isP1 ? "bg-p1" : "bg-p2"}`}
+                className={`text-trim px-[0.7em] py-[0.5em] font-pixel font-bold text-ink text-[clamp(10px,0.75vw,18px)] ${isP1 ? "bg-p1" : "bg-p2"}`}
               >
                 {playerName.toUpperCase()}
               </span>
-              <span className="text-trim font-pixel font-bold text-bright text-[1.92rem]">
+              <span className="text-trim font-pixel font-bold text-bright text-[clamp(18px,1.6vw,40px)]">
                 {item.name.toUpperCase()}
               </span>
             </div>
-            <span className="text-trim text-text-primary text-[1.2rem]">
+            <span className="text-trim text-text-primary text-[clamp(13px,1vw,24px)]">
               {note}
             </span>
           </div>
           <button
             onClick={onClose}
-            className="flex h-[2.6em] w-[2.6em] shrink-0 items-center justify-center border-2 border-chrome text-[1.08rem] text-lavender-light transition-colors hover:border-event hover:text-event"
+            className="flex h-[2.6em] w-[2.6em] shrink-0 items-center justify-center border-2 border-chrome text-[clamp(12px,0.9vw,22px)] text-lavender-light transition-colors hover:border-event hover:text-event"
             aria-label="Close"
           >
             <CloseIcon />
           </button>
         </div>
 
-        <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_25.2rem]">
+        <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_clamp(240px,21vw,440px)]">
           <div className="arcade-scroll min-h-0 space-y-6 overflow-y-auto px-6 py-5">
             {groups.map((g) => (
               <section key={g.label} className="flex flex-col gap-3">
                 <div className="flex items-center gap-3">
-                  <span className="text-trim shrink-0 font-pixel text-[1.02rem] tracking-widest text-lavender-light">
+                  <span className="text-trim shrink-0 font-pixel text-[clamp(11px,0.85vw,20px)] tracking-widest text-lavender-light">
                     {g.label.toUpperCase()}
                   </span>
-                  <span className="h-[round(0.125rem,1px)] flex-1 bg-chrome" />
+                  <span className="h-[2px] flex-1 bg-chrome" />
                 </div>
                 <div className="flex flex-wrap gap-3">
                   {g.agents.map((agent) => (
@@ -131,7 +129,7 @@ export function MorphPicker({
                       {banned.includes(agent.id) && (
                         <span
                           className="text-trim pointer-events-none absolute inset-x-0 bottom-0 bg-ink/90 py-[0.5em] text-center font-pixel text-p2-alt2"
-                          style={{ fontSize: Math.max(9 * uiScale(), cardSize * 0.11) }}
+                          style={{ fontSize: Math.max(9, Math.round(cardSize * 0.11)) }}
                         >
                           BANNED
                         </span>
@@ -142,7 +140,7 @@ export function MorphPicker({
               </section>
             ))}
             {groups.length === 0 && (
-              <div className="text-trim font-pixel text-[1.2rem] text-lavender">
+              <div className="text-trim font-pixel text-[clamp(12px,1vw,24px)] text-lavender">
                 NO AGENTS AVAILABLE
               </div>
             )}
@@ -162,17 +160,17 @@ export function MorphPicker({
                   className="h-full w-full object-cover object-top"
                 />
               ) : (
-                <span className="absolute inset-0 flex select-none items-center justify-center font-lexend text-[8.4rem] font-black text-ink">
+                <span className="absolute inset-0 flex select-none items-center justify-center font-lexend text-[clamp(60px,7vw,160px)] font-black text-ink">
                   ?
                 </span>
               )}
             </div>
 
             <div className="flex flex-col gap-2">
-              <span className="text-trim font-pixel tracking-widest text-lavender text-[0.9rem]">
+              <span className="text-trim font-pixel tracking-widest text-lavender text-[clamp(10px,0.75vw,18px)]">
                 {selected ? selected.specialty.toUpperCase() : "NEW FORM"}
               </span>
-              <span className="text-trim break-words font-pixel font-bold text-bright text-[1.68rem]">
+              <span className="text-trim break-words font-pixel font-bold text-bright text-[clamp(16px,1.4vw,34px)]">
                 {selected ? selected.name.toUpperCase() : "???"}
               </span>
             </div>
@@ -180,7 +178,7 @@ export function MorphPicker({
             <button
               disabled={!selected}
               onClick={() => selected && onPick(selected.id)}
-              className={`text-trim mt-auto w-full py-5 font-pixel font-bold tracking-widest text-[1.2rem] transition-colors ${
+              className={`text-trim mt-auto w-full py-5 font-pixel font-bold tracking-widest text-[clamp(13px,1vw,26px)] transition-colors ${
                 selected
                   ? "bg-event text-ink hover:bg-event-hover"
                   : "cursor-not-allowed border-2 border-chrome bg-chrome-fill text-lavender"

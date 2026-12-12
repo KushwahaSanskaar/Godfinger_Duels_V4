@@ -8,23 +8,23 @@ import { Timer } from "../Components/Timer";
 import { HudStatusPortal } from "../Components/HudStatusPortal";
 import { useTurnTimer } from "../Hooks/useTurnTimer";
 import { TIMER_CONFIG } from "../Data/timers";
+import { OVERTIME_STREAK_TO_WIN } from "../Data/modes";
 import { displayForm, isMorphItem, isSoulStone } from "../Data/morphItems";
 import { hasTime } from "../Logic/timeInput";
 import { VETO_CARD_ID } from "../Logic/squadRules";
-import { rem, uiScale } from "../Logic/scale";
 
 interface ScoreSubmitProps {
   pool: Agent[];
   round: number;
   totalRounds: number;
   swapped: boolean;
-  reformatted: boolean; // Reformatting: both squads' order was just shuffled
   preset: boolean;
   veto: Record<PlayerId, boolean>; // who holds a Veto Card
   lossPenalty: Record<PlayerId, number>; // Emergency Reinforcements: a loss costs this many (0 = normal)
   timePenalty: Record<PlayerId, number>;
   immune: Record<PlayerId, string[]>; // Overtime Contract agents
   bossName: string | undefined;
+  overtimeStreak: Record<PlayerId, number>;
   rosters: Record<PlayerId, Agent[]>;
   squads: Record<PlayerId, string[]>;
   morphs: Record<PlayerId, Record<string, string>>; // Soul Stone / Invitation forms, per squad owner
@@ -45,26 +45,23 @@ interface ScoreSubmitProps {
 }
 
 const ROSTER_COLUMNS = 6;
-// While a removal is on screen the roster gets more, smaller columns so it fits in
-// one row beside the removal panel.
-const REMOVAL_ROSTER_COLUMNS = 8;
 const ROSTER_GAP = 12;
 const EMPTY_TEXTURE =
-  "repeating-linear-gradient(135deg, transparent 0 0.625rem, rgba(255,255,255,0.05) 0.625rem 0.75rem)";
+  "repeating-linear-gradient(135deg, transparent 0 10px, rgba(255,255,255,0.05) 10px 12px)";
 const FORM_STRIP =
   "text-trim bg-ink/90 py-[0.6em] text-center font-pixel tracking-wider text-lavender-bright";
-const TAG_SIZE = "0.875rem";
+const TAG_SIZE = "clamp(9px, 0.7vw, 18px)";
 const CHAMFER_VARS = {
-  "--c": "1.32rem",
+  "--c": "clamp(12px, 1.1vw, 26px)",
 } as React.CSSProperties;
 const CHAMFER =
   "polygon(0 0, calc(100% - var(--c)) 0, 100% var(--c), 100% 100%, var(--c) 100%, 0 calc(100% - var(--c)))";
 const CHAMFER_INNER =
   "polygon(0 0, calc(100% - var(--c) + 1px) 0, 100% calc(var(--c) - 1px), 100% 100%, calc(var(--c) - 1px) 100%, 0 calc(100% + 1px - var(--c)))";
 const VETO_TEXTURE =
-  "repeating-linear-gradient(135deg, transparent 0 0.625rem, rgba(245,197,24,0.1) 0.625rem 0.75rem)";
+  "repeating-linear-gradient(135deg, transparent 0 10px, rgba(245,197,24,0.1) 10px 12px)";
 const BUTTON =
-  "text-trim font-pixel font-bold tracking-widest text-[1.2rem] transition-colors";
+  "text-trim font-pixel font-bold tracking-widest text-[clamp(13px,1vw,26px)] transition-colors";
 const GOLD_BUTTON = "bg-event text-ink hover:bg-event-hover";
 const DISABLED_BUTTON =
   "cursor-not-allowed border-2 border-chrome bg-chrome-fill text-lavender";
@@ -99,13 +96,12 @@ function useFittedCardSize(
     observer.observe(node);
     return () => observer.disconnect();
   }, []);
-  const s = uiScale(); // gap, floor and cap are 1920x1080 sizes
   const size = Math.max(
-    56 * s,
+    56,
     Math.min(
-      Math.floor((width - gap * s * (columns - 1)) / columns),
+      Math.floor((width - gap * (columns - 1)) / columns),
       Math.floor(viewportHeight * viewportShare),
-      maxSize * s,
+      maxSize,
     ),
   );
   return { ref, size };
@@ -114,10 +110,12 @@ function useFittedCardSize(
 function BossBar({
   bossName,
   overtime,
+  overtimeStreak,
   displayName,
 }: {
   bossName: string | undefined;
   overtime: boolean;
+  overtimeStreak: Record<PlayerId, number>;
   displayName: (p: PlayerId | null) => string;
 }) {
   return (
@@ -129,17 +127,26 @@ function BossBar({
         >
           <span className="text-event">◆</span> BOSS
         </span>
-        <span className="text-trim font-pixel font-bold text-bright text-[1.44rem]">
+        <span className="text-trim font-pixel font-bold text-bright text-[clamp(14px,1.2vw,32px)]">
           {(bossName ?? "UNKNOWN").toUpperCase()}
         </span>
         {overtime && (
           <>
-            <span className="h-[1.4em] w-[round(0.125rem,1px)] self-stretch bg-chrome" />
+            <span className="h-[1.4em] w-[2px] self-stretch bg-chrome" />
             <span
               className="text-trim font-pixel tracking-widest text-event"
               style={{ fontSize: TAG_SIZE }}
             >
-              SCORE LEVEL · THIS SUDDEN DEATH DECIDES THE MATCH
+              OVERTIME · FIRST TO {OVERTIME_STREAK_TO_WIN} IN A ROW
+            </span>
+            <span className="text-trim font-pixel" style={{ fontSize: TAG_SIZE }}>
+              <span className="text-p1">
+                {displayName("p1").toUpperCase()} {overtimeStreak.p1}
+              </span>
+              <span className="text-lavender"> / </span>
+              <span className="text-p2">
+                {displayName("p2").toUpperCase()} {overtimeStreak.p2}
+              </span>
             </span>
           </>
         )}
@@ -167,7 +174,7 @@ function TimeEntry({
   const canConfirm = !locked && hasTime(input);
   return (
     <div className="flex items-stretch gap-4 px-5 pb-4">
-      <div className="flex items-center gap-2 text-[2.16rem]">
+      <div className="flex items-center gap-2 text-[clamp(22px,1.8vw,46px)]">
         <input
           type="text"
           inputMode="numeric"
@@ -196,10 +203,10 @@ function TimeEntry({
         onClick={() => onConfirmTime(player)}
         disabled={!canConfirm}
         className={`${BUTTON} flex-1 ${locked
-          ? "border-2 border-event bg-event/10 text-event"
-          : canConfirm
-            ? GOLD_BUTTON
-            : DISABLED_BUTTON
+            ? "border-2 border-event bg-event/10 text-event"
+            : canConfirm
+              ? GOLD_BUTTON
+              : DISABLED_BUTTON
           }`}
       >
         {locked ? "LOCKED IN" : "CONFIRM TIME"}
@@ -224,13 +231,13 @@ function VetoTile({
       aria-pressed={selected}
       data-testid="veto-tile"
       className={`flex flex-col items-center justify-center gap-[0.7em] border-4 font-pixel transition-colors ${selected
-        ? "border-event bg-event text-ink"
-        : "border-event bg-ink text-event hover:bg-event-plate"
+          ? "border-event bg-event text-ink"
+          : "border-event bg-ink text-event hover:bg-event-plate"
         }`}
       style={{
         width: size,
         height: size,
-        fontSize: Math.max(10 * uiScale(), size * 0.14),
+        fontSize: Math.max(10, size * 0.14),
         backgroundImage: selected ? undefined : VETO_TEXTURE,
       }}
     >
@@ -267,6 +274,7 @@ function RemovalPanel({
     (pendingRemoval.locked?.length ?? 0) > 0 ||
     pendingRemoval.pool.every(isSoulStone);
   const rules = [
+    `Pick from ${preset ? "the agents you picked" : "this round's squad"}.`,
     soulStonesFirst && "Soul Stones used this round go first.",
     pendingRemoval.veto && "Or play your Veto Card to keep everyone.",
   ].filter(Boolean);
@@ -274,30 +282,30 @@ function RemovalPanel({
   return (
     <div className="mx-5 mb-4 flex flex-col gap-3 border-2 border-event bg-event-plate p-4">
       <div className="flex items-center justify-between gap-4">
-        <span className="text-trim font-pixel tracking-wider text-event text-[1.08rem]">
+        <span className="text-trim font-pixel tracking-wider text-event text-[clamp(11px,0.9vw,24px)]">
           ◆ REMOVE {pendingRemoval.count} AGENT
           {pendingRemoval.count === 1 ? "" : "S"}
         </span>
-        <div className="flex gap-[0.4em] text-[0.96rem]">
+        <div className="flex gap-[0.4em] text-[clamp(10px,0.8vw,20px)]">
           {Array.from({ length: pendingRemoval.count }, (_, i) => (
             <span
               key={i}
               className={`h-[1em] w-[1em] border-2 ${usingVeto
-                ? "border-chrome bg-transparent"
-                : i < picked
-                  ? "border-p2 bg-p2"
-                  : "border-event bg-transparent"
+                  ? "border-chrome bg-transparent"
+                  : i < picked
+                    ? "border-p2 bg-p2"
+                    : "border-event bg-transparent"
                 }`}
             />
           ))}
         </div>
       </div>
 
-      <span className="text-trim text-text-primary text-[1.02rem]">
+      <span className="text-trim text-text-primary text-[clamp(12px,0.85vw,20px)]">
         {rules.join(" ")}
       </span>
       <div ref={ref}>
-        <div className="flex flex-wrap justify-center" style={{ gap: rem(ROSTER_GAP) }}>
+        <div className="flex flex-wrap justify-center" style={{ gap: ROSTER_GAP }}>
           {removable.map((agent) => {
             const marked = removalSelection.includes(agent.id);
             return (
@@ -313,10 +321,10 @@ function RemovalPanel({
                   onClick={() => onToggleRemoval(agent.id)}
                 />
                 {marked && (
-                  <div className="pointer-events-none absolute left-[-20%] right-[-20%] top-[34%] z-20 flex h-[32%] -rotate-12 items-center justify-center bg-ink/90 outline outline-3 outline-p2">
+                  <div className="pointer-events-none absolute left-[-20%] right-[-20%] top-[34%] z-20 flex h-[32%] -rotate-12 items-center justify-center bg-ink/90 outline outline-[3px] outline-p2">
                     <span
                       className="text-trim font-pixel font-bold tracking-[-0.12em] text-p2-alt2"
-                      style={{ fontSize: `clamp(0.438rem, ${size * 0.2}px, 3.25rem)` }}
+                      style={{ fontSize: `clamp(7px, ${size * 0.2}px, 52px)` }}
                     >
                       REMOVE
                     </span>
@@ -350,7 +358,6 @@ function PlayerColumn({
   roster,
   pool,
   swapped,
-  reformatted,
   preset,
   hasVeto,
   lossCost,
@@ -372,7 +379,6 @@ function PlayerColumn({
   roster: Agent[];
   pool: Agent[]; // everything a squad can hold: the pool plus both rosters (Preset Teams, Armory Swap, Soul Stones)
   swapped: boolean; // Armory Swap: this player is playing the OTHER squad
-  reformatted: boolean; // Reformatting: this squad's order was shuffled
   preset: boolean; // Preset Teams: the removal pool is the squad they PICKED
   hasVeto: boolean;
   lossCost: number; // agents this player loses on a loss, if not the normal 2
@@ -397,9 +403,8 @@ function PlayerColumn({
   // Armory Swap: the squad shown here is the other player's agents.
   const squadOvertime = immune[swapped ? (player === "p1" ? "p2" : "p1") : player];
   const selectedAgents = squad.map((id) => pool.find((a) => a.id === id));
-  const rosterColumns = pendingRemoval ? REMOVAL_ROSTER_COLUMNS : ROSTER_COLUMNS;
   const { ref: rosterRef, size: rosterCardSize } = useFittedCardSize(
-    rosterColumns,
+    ROSTER_COLUMNS,
     ROSTER_GAP,
     0.12,
   );
@@ -407,7 +412,7 @@ function PlayerColumn({
   const name = (
     <div className="flex min-w-0 items-center gap-3">
       <span
-        className={`text-trim font-pixel font-bold text-[1.44rem] ${accent}`}
+        className={`text-trim font-pixel font-bold text-[clamp(14px,1.2vw,32px)] ${accent}`}
       >
         {displayName(player).toUpperCase()}
       </span>
@@ -434,22 +439,13 @@ function PlayerColumn({
     <Panel className="flex min-w-0 flex-col">
       {/* PLAYER HEADER */}
       <div
-        className={`flex items-center px-5 py-3 ${isP1 ? "border-l-6 border-l-p1" : "justify-end border-r-6 border-r-p2"}`}
+        className={`flex items-center px-5 py-3 ${isP1 ? "border-l-[6px] border-l-p1" : "justify-end border-r-[6px] border-r-p2"}`}
       >
         {name}
       </div>
 
-      {(swapped || reformatted || penalty > 0) && (
+      {(swapped || penalty > 0) && (
         <div className="flex flex-col gap-3 px-5 pt-2">
-          {reformatted && (
-            <Notice
-              className="border-event bg-event-plate text-event-light"
-              title="REFORMATTING"
-              icon="◆"
-            >
-              Team order was shuffled
-            </Notice>
-          )}
           {swapped && (
             <Notice
               className="border-event bg-event-plate text-event-light"
@@ -479,11 +475,11 @@ function PlayerColumn({
             return (
               <div
                 key={index}
-                className={`relative min-w-0 ${pendingRemoval ? "h-[14rem]" : "h-[21rem]"} ${agent ? background : "bg-chrome"}`}
+                className={`relative h-[clamp(170px,32vh,520px)] min-w-0 ${agent ? background : "bg-chrome"}`}
                 style={{ ...CHAMFER_VARS, clipPath: CHAMFER }}
               >
                 <div
-                  className={`absolute inset-[round(0.125rem,1px)] overflow-hidden ${agent ? "bg-chrome" : "bg-chrome-fill"}`}
+                  className={`absolute inset-[2px] overflow-hidden ${agent ? "bg-chrome" : "bg-chrome-fill"}`}
                   style={{ clipPath: CHAMFER_INNER, backgroundImage: EMPTY_TEXTURE }}
                 >
                   {agent && shown ? (
@@ -513,7 +509,7 @@ function PlayerColumn({
                           </span>
                         )}
                         <div className={`px-2 py-[1em] text-center ${background}`}>
-                          <span className="text-trim break-words font-mono text-[1.5rem] font-bold leading-none text-ink">
+                          <span className="text-trim break-words font-mono text-[clamp(14px,1.25vw,32px)] font-bold leading-none text-ink">
                             {shown!.agent.name}
                           </span>
                         </div>
@@ -521,7 +517,7 @@ function PlayerColumn({
                     </>
                   ) : (
                     <div className="absolute inset-0 flex items-center justify-center">
-                      <span className="text-trim font-pixel text-lavender text-[0.875rem]">
+                      <span className="text-trim font-pixel text-lavender text-[clamp(9px,0.7vw,18px)]">
                         NO AGENT
                       </span>
                     </div>
@@ -547,7 +543,7 @@ function PlayerColumn({
         />
       ) : pendingRemoval ? (
         <div className="mx-5 mb-4 flex items-center justify-center border-2 border-chrome bg-chrome-fill py-5">
-          <span className="text-trim font-pixel tracking-widest text-lavender text-[1.08rem]">
+          <span className="text-trim font-pixel tracking-widest text-lavender text-[clamp(11px,0.9vw,22px)]">
             AWAITING REMOVAL
           </span>
         </div>
@@ -562,13 +558,13 @@ function PlayerColumn({
       )}
 
       {/* ROSTER */}
-      <Panel className="mx-5 mb-5 p-4">
+      <Panel className={`mx-5 mb-5 p-4 ${isRemoving ? "hidden" : ""}`}>
         <div ref={rosterRef}>
           <div
             className="grid justify-center"
             style={{
-              gridTemplateColumns: `repeat(${rosterColumns}, ${rosterCardSize}px)`,
-              gap: rem(ROSTER_GAP),
+              gridTemplateColumns: `repeat(${ROSTER_COLUMNS}, ${rosterCardSize}px)`,
+              gap: ROSTER_GAP,
             }}
           >
             {roster.map((agent) => (
@@ -593,11 +589,11 @@ export function ScoreSubmit({
   round,
   totalRounds,
   swapped,
-  reformatted,
   preset,
   veto,
   lossPenalty,
   bossName,
+  overtimeStreak,
   timePenalty,
   immune,
   rosters,
@@ -650,10 +646,11 @@ export function ScoreSubmit({
       <BossBar
         bossName={bossName}
         overtime={round > totalRounds}
+        overtimeStreak={overtimeStreak}
         displayName={displayName}
       />
 
-      <div className="grid w-full grid-cols-1 items-stretch gap-6 lg:grid-cols-2 lg:gap-x-[8.4rem]">
+      <div className="grid w-full grid-cols-1 items-stretch gap-6 lg:grid-cols-2 lg:gap-x-[clamp(48px,7vw,200px)]">
         {(["p1", "p2"] as PlayerId[]).map((player) => (
           <PlayerColumn
             key={player}
@@ -661,7 +658,6 @@ export function ScoreSubmit({
             roster={rosters[player]}
             pool={squadLookup}
             swapped={swapped}
-            reformatted={reformatted}
             preset={preset}
             hasVeto={veto[player]}
             lossCost={lossPenalty[player]}

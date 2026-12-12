@@ -41,20 +41,10 @@ export interface GameEvent {
   desc: string;
 }
 
-// A = the player who won the coin toss, B = the one who lost it.
-export type DraftRole = "A" | "B";
-
 export interface DraftScriptSegment {
   type: "event" | "pick";
-  player?: DraftRole; // present when type is "pick"
+  player?: PlayerId; // present when type is "pick"
   count?: number; // present when type is "pick"
-}
-
-// The same script once A/B have been matched to the actual players.
-export interface ResolvedDraftSegment {
-  type: "event" | "pick";
-  player?: PlayerId;
-  count?: number;
 }
 
 export interface ModeConfig {

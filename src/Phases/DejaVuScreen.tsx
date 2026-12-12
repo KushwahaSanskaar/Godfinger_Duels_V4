@@ -51,10 +51,10 @@ export function DejaVuScreen({
       </HudStatusPortal>
 
       <div className="flex flex-col gap-2 border-2 border-event bg-ink px-6 py-4">
-        <span className="text-trim font-pixel font-bold tracking-widest text-event text-[1.44rem]">
+        <span className="text-trim font-pixel font-bold tracking-widest text-event text-[clamp(14px,1.2vw,30px)]">
           ◆ DEJA VU
         </span>
-        <span className="text-text-primary text-[1.26rem]">
+        <span className="text-text-primary text-[clamp(14px,1.05vw,26px)]">
           Your locked-in squad is set aside. Build a new team of {DEJA_VU_TEAM_SIZE}{" "}
           from the Agents eliminated from your opponent&rsquo;s roster. A loss
           still costs agents from the squad you locked in first.
@@ -73,23 +73,23 @@ export function DejaVuScreen({
               <div
                 className={`flex items-center justify-between gap-3 px-5 py-3 ${
                   isP1
-                    ? "border-l-6 border-l-p1"
-                    : "flex-row-reverse border-r-6 border-r-p2"
+                    ? "border-l-[6px] border-l-p1"
+                    : "flex-row-reverse border-r-[6px] border-r-p2"
                 }`}
               >
                 <span
-                  className={`text-trim font-pixel font-bold text-[1.44rem] ${accent}`}
+                  className={`text-trim font-pixel font-bold text-[clamp(14px,1.2vw,32px)] ${accent}`}
                 >
                   {displayName(p).toUpperCase()}
                 </span>
-                <span className="text-trim font-pixel tracking-widest text-text-muted text-[0.96rem]">
+                <span className="text-trim font-pixel tracking-widest text-text-muted text-[clamp(10px,0.8vw,20px)]">
                   {locked[p]
                     ? "LOCKED"
                     : `${chosen.length}/${DEJA_VU_TEAM_SIZE}`}
                 </span>
               </div>
 
-              <span className="text-text-muted text-[1.02rem]">
+              <span className="text-text-muted text-[clamp(11px,0.85vw,20px)]">
                 From {displayName(opponent).toUpperCase()}&rsquo;s eliminated Agents
               </span>
 

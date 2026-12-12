@@ -18,7 +18,6 @@ import { nextUpSlot } from "./Logic/nextUp";
 import { PauseOverlay } from "./Components/PauseOverlay";
 import { preloadGameImages } from "./Logic/preloadImages";
 import { PhaseCutIn } from "./Components/PhaseCutIn";
-import { Notice } from "./Components/Notice";
 
 
 const CUT_INS: Partial<Record<string, { kicker: string; title: string }>> = {
@@ -99,7 +98,6 @@ export default function App() {
     cfg: game.cfg,
     draftQueue: game.draftQueue,
     draftPointer: game.draftPointer,
-    priority: game.priority,
     round: game.round,
     roundStage: game.roundStage,
     roundLog: game.roundLog,
@@ -157,7 +155,6 @@ export default function App() {
                       mode={game.mode}
                       picksPerPlayer={game.cfg.picksPerPlayer}
                       displayName={game.displayName}
-                      priority={game.priority}
                       player="p1"
                       pendingAgent={
                         game.draftItem?.player === "p1" ? pendingDraftAgent : null
@@ -193,11 +190,6 @@ export default function App() {
                         sharedPool={game.effectiveSharedPool}
                         pickRestriction={game.pickRestriction}
                         extraBans={game.extraBans}
-                        burnPlayer={game.burnTurns?.[0] ?? null}
-                        burnChoices={
-                          game.burnTurns ? game.burnChoices(game.burnTurns[0]) : []
-                        }
-                        pickSeconds={game.pickSeconds}
                         waveLockedCategories={game.waveLockedCategories}
                         gatekeeperActive={game.gatekeeperActive}
                         turnKey={game.draftTurnKey}
@@ -209,8 +201,6 @@ export default function App() {
                         onTimeout={game.autoResolveDraft}
                         onResolveExtraBan={game.resolveExtraBan}
                         onExtraBanTimeout={game.autoResolveExtraBan}
-                        onBurn={game.burnAgent}
-                        onBurnTimeout={game.autoResolveBurn}
                         selectedAgent={pendingDraftAgent}
                         onAgentSelect={setPendingDraftAgent}
                       />
@@ -224,7 +214,6 @@ export default function App() {
                       mode={game.mode}
                       picksPerPlayer={game.cfg.picksPerPlayer}
                       displayName={game.displayName}
-                      priority={game.priority}
                       player="p2"
                       pendingAgent={
                         game.draftItem?.player === "p2" ? pendingDraftAgent : null
@@ -236,23 +225,6 @@ export default function App() {
                 </div>
               )}
 
-              {game.phase === "gameplay" && game.vetoSaved.length > 0 && (
-                <div className="mb-4 flex">
-                  <Notice
-                    className="border-event bg-event-plate text-event-light"
-                    title="VETO CARD PLAYED"
-                    icon="◆"
-                  >
-                    {game.vetoSaved
-                      .map((p) => game.displayName(p).toUpperCase())
-                      .join(" AND ")}
-                    {" "}
-                    {game.vetoSaved.length > 1 ? "WERE" : "WAS"} ON THE VERGE OF
-                    ELIMINATION. THE CARD WAS SPENT AND NO AGENTS WERE REMOVED.
-                  </Notice>
-                </div>
-              )}
-
               {game.phase === "gameplay" && (
                 <GameplayPhase
                   pool={game.pool}
@@ -261,6 +233,7 @@ export default function App() {
                   roundStage={game.roundStage}
                   currentBoss={game.currentBoss}
                   roundWins={game.roundWins}
+                  overtimeStreak={game.overtimeStreak}
                   totalRounds={game.cfg.rounds}
                   effects={game.roundEffects}
                   affixOffer={game.affixOffer}
@@ -291,7 +264,6 @@ export default function App() {
                   onChooseMorph={game.chooseMorph}
                   isControlEligible={game.isControlEligible}
                   onToggleControl={game.toggleControlPick}
-                  onChooseControlForm={game.chooseControlForm}
                   onConfirmControl={game.confirmControl}
                   onControlTimeout={game.autoResolveControl}
                   rosters={game.rosters}
