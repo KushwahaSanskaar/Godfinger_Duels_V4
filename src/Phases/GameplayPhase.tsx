@@ -33,7 +33,6 @@ interface GameplayPhaseProps {
   roundStage: RoundStage;
   currentBoss: Boss | null;
   roundWins: Record<PlayerId, number>;
-  overtimeStreak: Record<PlayerId, number>;
   rosters: Record<PlayerId, Agent[]>;
   eliminatedPool: Record<PlayerId, Agent[]>;
   immune: Record<PlayerId, string[]>; // Overtime Contract agents
@@ -69,8 +68,10 @@ interface GameplayPhaseProps {
     hasControlSlot: Record<PlayerId, boolean>;
     controlOpen: Record<PlayerId, boolean>;
     controlPicks: Record<PlayerId, string | null>;
+    controlForms: Record<PlayerId, string | null>;
     controlLocked: Record<PlayerId, boolean>;
     forced: Record<PlayerId, string | null>;
+    frozen: { winner: PlayerId; winnerKept: string[]; kept: string[] } | null;
   };
   battleSquads: Record<PlayerId, string[]>;
   morphChoices: Record<PlayerId, Record<string, string>>;
@@ -79,6 +80,7 @@ interface GameplayPhaseProps {
   onChooseMorph: (player: PlayerId, itemId: string, agentId: string) => void;
   isControlEligible: (controller: PlayerId, agentId: string) => boolean;
   onToggleControl: (controller: PlayerId, agent: Agent) => void;
+  onChooseControlForm: (controller: PlayerId, itemId: string, agentId: string) => void;
   onConfirmControl: (controller: PlayerId) => void;
   onControlTimeout: (controller: PlayerId) => void;
   // between-round screens
@@ -113,7 +115,6 @@ export function GameplayPhase({
   roundStage,
   currentBoss,
   roundWins,
-  overtimeStreak,
   rosters,
   eliminatedPool,
   immune,
@@ -148,6 +149,7 @@ export function GameplayPhase({
   onChooseMorph,
   isControlEligible,
   onToggleControl,
+  onChooseControlForm,
   onConfirmControl,
   onControlTimeout,
   effects,
@@ -304,7 +306,6 @@ export function GameplayPhase({
           round={round}
           totalRounds={totalRounds}
           bossName={currentBoss?.name}
-          overtimeStreak={overtimeStreak}
           immune={immune}
           horizontalActive={horizontalActive}
           tiers={squadTiers}
@@ -326,6 +327,7 @@ export function GameplayPhase({
           squadPlan={squadPlan}
           isControlEligible={isControlEligible}
           onToggleControl={onToggleControl}
+          onChooseControlForm={onChooseControlForm}
           onConfirmControl={onConfirmControl}
           onControlTimeout={onControlTimeout}
           secretHint={secretHint}
@@ -341,13 +343,13 @@ export function GameplayPhase({
         round={round}
         totalRounds={totalRounds}
         bossName={currentBoss?.name}
-        overtimeStreak={overtimeStreak}
         timePenalty={effects.timePenalty}
         immune={immune}
         rosters={rosters}
         squads={battleSquads}
         morphs={battleMorphs}
         swapped={effects.modifier?.id === "armory-swap"}
+        reformatted={effects.modifier?.id === "reformatting"}
         preset={
           effects.modifier?.id === "mirror-match" ||
           effects.modifier?.id === "deja-vu" ||

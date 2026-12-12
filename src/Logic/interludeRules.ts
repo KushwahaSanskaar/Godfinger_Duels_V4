@@ -27,6 +27,16 @@ export function leaderOf(wins: Record<PlayerId, number>): PlayerId | null {
   return wins.p1 > wins.p2 ? "p1" : "p2";
 }
 
+// Who counts as "leading" for the affix screen: the player with MORE agents left on
+// their roster (the other one is the "losing" player who chooses). Level -> null,
+// and then the affix screen is skipped.
+export function leaderByAgents(
+  rosters: Record<PlayerId, Agent[]>,
+): PlayerId | null {
+  if (rosters.p1.length === rosters.p2.length) return null;
+  return rosters.p1.length > rosters.p2.length ? "p1" : "p2";
+}
+
 export interface InterludeContext {
   rosters: Record<PlayerId, Agent[]>;
   eliminatedPool: Record<PlayerId, Agent[]>; // agents eliminated FROM each player's roster
@@ -91,14 +101,15 @@ export function kamikazeCandidates(
   return lastSquadSurvivors(ctx, target);
 }
 
-// Kamikaze only bites a player who WON the last battle, has 2+ agents it can take,
-// and can afford to lose 2. Otherwise it is wasted ("no effect").
+// Kamikaze bites the leading player (the one with more agents), whether or not they
+// won the last battle. It needs 2+ of their last-round agents to still be alive to
+// take, and the player must be able to afford losing 2. Otherwise it is wasted
+// ("no effect").
 export function kamikazeApplies(
   ctx: InterludeContext,
   target: PlayerId,
 ): boolean {
   return (
-    ctx.lastWinner === target &&
     kamikazeCandidates(ctx, target).length >= 2 &&
     ctx.rosters[target].length - 2 >= ctx.minRoster
   );

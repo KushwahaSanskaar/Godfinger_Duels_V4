@@ -18,7 +18,8 @@ import {
   CLASS_GROUPS,
   MODES,
   groupForSpecialty,
-  OVERTIME_STREAK_TO_WIN,
+  SUDDEN_DEATH_EXTRA_AGENTS,
+  resolveDraftScript,
 } from "../Data/modes";
 import type { ModifierDef } from "../Data/Events/universalModifiers";
 import {
@@ -39,7 +40,9 @@ import {
   isSquadPickAllowed,
   lossEndsMatch,
   nextCooldowns,
+  SQUAD_SIZE,
   removalPlan,
+  reorderSquad,
   sanitizeSquad,
 } from "../Logic/squadRules";
 import {
@@ -49,7 +52,7 @@ import {
   frozenCandidates,
   kamikazeApplies,
   kamikazeCandidates,
-  leaderOf,
+  leaderByAgents,
   ownRevivable,
   rollAffixOffer,
   rollModifier,
@@ -60,15 +63,17 @@ import {
   takeFromPool,
   type AffixOffer,
   type InterludeContext,
-  restrictionsMatter
+  restrictionsMatter,
 } from "../Logic/interludeRules";
 import { hasTime, timeSeconds } from "../Logic/timeInput";
 import {
   DraftEventDef,
   ExtraBanTurn,
   PickRestriction,
+  SNAP_DECISION_PICKS,
   rollDraftEvent,
 } from "../Data/Events/draftEvents";
+import { TIMER_CONFIG } from "../Data/timers";
 import {
   MORPH_ITEMS,
   SOUL_STONE_AGENT,
@@ -98,10 +103,14 @@ function randomFrom<T>(arr: T[]): T | undefined {
 // Flattens the mode's explicit draft script into individual queue items —
 // e.g. { type: "pick", player: "p1", count: 2 } becomes two consecutive
 // { type: "pick", player: "p1" } entries.
-function buildDraftQueue(mode: Mode): DraftQueueItem[] {
+function buildDraftQueue(
+  mode: Mode,
+  priority: PlayerId | null,
+): DraftQueueItem[] {
   const cfg = MODES[mode];
   const queue: DraftQueueItem[] = [];
-  cfg.draftScript.forEach((segment) => {
+  // A in the script = the coin-toss winner, B = the loser
+  resolveDraftScript(cfg.draftScript, priority).forEach((segment) => {
     if (segment.type === "event") {
       queue.push({ type: "event" });
     } else if (segment.player && segment.count) {
@@ -183,6 +192,14 @@ export function useGameState() {
     Record<PlayerId, PickRestriction | null>
   >({ p1: null, p2: null });
   const [extraBans, setExtraBans] = useTracked<ExtraBanTurn[] | null>(null);
+  // Burn Notice: the players who still have to drop one of their drafted agents; the
+  // first one in the list is on the clock.
+  const [burnTurns, setBurnTurns] = useTracked<PlayerId[] | null>(null);
+  // Snap Decision: how many of each player's next picks are on the short clock.
+  const [snapPicks, setSnapPicks] = useTracked<Record<PlayerId, number>>({
+    p1: 0,
+    p2: 0,
+  });
   const [waveLockedCategories, setWaveLockedCategories] = useTracked<string[]>(
     [],
   );
@@ -194,13 +211,6 @@ export function useGameState() {
   });
 
   // --- Round-loop state (boss roll -> squad select -> score submit) ---
-  // Consecutive round wins inside overtime (round 10+). Resets on a loss or draw.
-  const [overtimeStreak, setOvertimeStreak] = useTracked<
-    Record<PlayerId, number>
-  >({
-    p1: 0,
-    p2: 0,
-  });
   // Who won the round currently being resolved. Held in state because the loser
   // picks agents to remove on a later render, and the match result can only be
   // decided once that removal is finished.
@@ -209,7 +219,8 @@ export function useGameState() {
   const [roundStage, setRoundStage] = useTracked<RoundStage>("boss");
   const [currentBoss, setCurrentBoss] = useTracked<Boss | null>(null);
   // Each boss's chance of being rolled; a boss gets rarer every time it comes up.
-  const [bossChances, setBossChances] = useTracked<BossChances>(initialBossChances);
+  const [bossChances, setBossChances] =
+    useTracked<BossChances>(initialBossChances);
   // Preset Teams: the team rolled after the reveal. Both players play it; the squads
   // they picked before stay in `squads` and are what the round's consequences hit.
   const [presetTeam, setPresetTeam] = useTracked<string[] | null>(null);
@@ -218,10 +229,12 @@ export function useGameState() {
     p1: [],
     p2: [],
   });
-  const [dejaVuLocked, setDejaVuLocked] = useTracked<Record<PlayerId, boolean>>({
-    p1: false,
-    p2: false,
-  });
+  const [dejaVuLocked, setDejaVuLocked] = useTracked<Record<PlayerId, boolean>>(
+    {
+      p1: false,
+      p2: false,
+    },
+  );
   const [dejaVuTeams, setDejaVuTeams] = useTracked<Record<
     PlayerId,
     string[]
@@ -294,6 +307,9 @@ export function useGameState() {
     p1: [],
     p2: [],
   });
+  // Players whose Veto Card was just played automatically to save them from
+  // elimination. Shown as a banner until the next squad is being built.
+  const [vetoSaved, setVetoSaved] = useTracked<PlayerId[]>([]);
   // Emergency Reinforcements: a loss costs this many agents (0 = the normal 2).
   const [lossPenalty, setLossPenalty] = useTracked<Record<PlayerId, number>>({
     p1: 0,
@@ -321,6 +337,14 @@ export function useGameState() {
     p1: null,
     p2: null,
   });
+  // controlForms[p] = what the OPPONENT chose for a Soul Stone / Invitation they gave
+  // p as the last slot (the agent it becomes). null until the opponent has chosen.
+  const [controlForms, setControlForms] = useTracked<
+    Record<PlayerId, string | null>
+  >({
+    p1: null,
+    p2: null,
+  });
   const [controlLocked, setControlLocked] = useTracked<
     Record<PlayerId, boolean>
   >({
@@ -329,6 +353,23 @@ export function useGameState() {
   });
   // Armory Swap: after both squads are confirmed, each player plays the other's.
   const [swapped, setSwapped] = useTracked(false);
+  // Frozen in Time: set when a round with that modifier is decided, used (and cleared)
+  // when the NEXT round's squad stage begins.
+  //  winner       = who won the frozen round (their exact team plays again)
+  //  winnerSquad  = that team, winnerForms = what its Soul Stones / Invitations became
+  //  loserKeep    = the loser's agents from that squad who survived the removal
+  const [frozenCarry, setFrozenCarry] = useTracked<{
+    winner: PlayerId;
+    winnerSquad: string[];
+    winnerForms: Record<string, string>;
+    loserKeep: string[];
+  } | null>(null);
+  // What Frozen in Time actually did to this round's squads (shown as a hint).
+  const [frozenInfo, setFrozenInfo] = useTracked<{
+    winner: PlayerId;
+    winnerKept: string[]; // the winner's agents carried over (3 = the whole team)
+    kept: string[]; // the loser's agents carried over
+  } | null>(null);
   // Tunnel Vision: the random agent each player is forced to bring (can't be removed).
   const [forcedPick, setForcedPick] = useTracked<
     Record<PlayerId, string | null>
@@ -357,11 +398,16 @@ export function useGameState() {
       : other(priority)
     : null;
   const draftItem = draftQueue[draftPointer];
+  // Seconds on the clock for the current pick: Snap Decision shortens a player's next picks.
+  const pickSeconds =
+    draftItem?.type === "pick" && draftItem.player && snapPicks[draftItem.player] > 0
+      ? TIMER_CONFIG.snapDecisionSeconds
+      : TIMER_CONFIG.draftSeconds;
   const pendingRemoval: PendingRemoval | null = pendingRemovals[0] ?? null;
 
   // Identifies the current draft turn for the on-screen clock. It changes on every
   // pick, every extra ban and when an event card opens/closes.
-  const draftTurnKey = `${draftPointer}:${extraBans?.length ?? 0}:${activeDraftEvent ? "event" : "turn"}`;
+  const draftTurnKey = `${draftPointer}:${extraBans?.length ?? 0}:${burnTurns?.length ?? 0}:${activeDraftEvent ? "event" : "turn"}`;
 
   // "Resolve each turn once." A click and a timeout can both fire from the SAME
   // render (e.g. you pick at the exact second the clock hits 0). Both would see
@@ -502,7 +548,7 @@ export function useGameState() {
   }
 
   function confirmPriorityAndBegin() {
-    setDraftQueue(buildDraftQueue(mode));
+    setDraftQueue(buildDraftQueue(mode, priority));
     setPhase("ban");
   }
 
@@ -538,9 +584,11 @@ export function useGameState() {
         banned,
         gatekeeperActive,
         firedEventIds: draftEventLog.map((e) => e.id),
+        p1: rosters.p1.map((a) => a.id), // eligibility depends on who owns what
+        p2: rosters.p2.map((a) => a.id),
       };
       const event = memoRoll(`devent:${i}`, eventInputs, () =>
-        rollDraftEvent({ ...eventInputs, pool }),
+        rollDraftEvent({ ...eventInputs, pool, rosters }),
       );
       if (event) {
         setActiveDraftEvent(event);
@@ -579,6 +627,9 @@ export function useGameState() {
   // pick and a timeout auto-pick go through it.
   function canPick(p: PlayerId, a: Agent, r: PickRestriction | null): boolean {
     const owned = (pl: PlayerId) => rosters[pl].some((x) => x.id === a.id);
+    // Copycat: the pick must be an agent the opponent already owns (and you don't).
+    // This is allowed even in an exclusive pool: it is the one way to share an agent.
+    if (r?.kind === "copycat") return owned(other(p)) && !owned(p);
     // can never take an agent you already have; with an exclusive pool, nor one the opponent has
     if (effectiveSharedPool ? owned(p) : owned("p1") || owned("p2"))
       return false;
@@ -613,6 +664,8 @@ export function useGameState() {
     if (!claimTurn(`pick:${draftPointer}`)) return;
 
     setRosters((r) => ({ ...r, [p]: [...r[p], agent] }));
+    // Snap Decision: one of this player's rushed picks is used up
+    if (snapPicks[p] > 0) setSnapPicks((s) => ({ ...s, [p]: s[p] - 1 }));
 
     if (raw) {
       // a restriction that had to be waived is simply used up
@@ -692,36 +745,30 @@ export function useGameState() {
     autoFillPlayerPick("p2", SOUL_STONE_AGENT);
   }
 
-  // Each player gets their OWN random agent (never the same one as each other).
-  //  - Never an agent that player already owns.
-  //  - Shared pool (Standard): the opponent owning it is fine.
-  //  - Exclusive pool (Swiftplay / after Gatekeeper): nothing either player owns.
+  // Both players get the SAME random agent: an unbanned agent that neither of them
+  // owns yet (so it can't duplicate anything already on either roster).
   function resolveForcedRandomAgent() {
-    const owns = (p: PlayerId, id: string) =>
-      rosters[p].some((a) => a.id === id);
-    const usable = (p: PlayerId, a: Agent) =>
-      !banned.includes(a.id) &&
-      !owns(p, a.id) &&
-      (effectiveSharedPool || !owns(other(p), a.id));
+    const owned = (id: string) =>
+      rosters.p1.some((a) => a.id === id) ||
+      rosters.p2.some((a) => a.id === id);
 
-    const { p1Pick, p2Pick } = memoRoll(
+    const { pick } = memoRoll(
       `frand:${draftPointer}`,
       {
         banned,
-        shared: effectiveSharedPool,
         p1: idsOf(rosters.p1),
         p2: idsOf(rosters.p2),
       },
-      () => {
-        const first = randomFrom(pool.filter((a) => usable("p1", a)));
-        const second = randomFrom(
-          pool.filter((a) => usable("p2", a) && a.id !== first?.id),
-        );
-        return { p1Pick: first, p2Pick: second };
-      },
+      () => ({
+        pick: randomFrom(
+          pool.filter((a) => !banned.includes(a.id) && !owned(a.id)),
+        ),
+      }),
     );
-    if (p1Pick) autoFillPlayerPick("p1", p1Pick);
-    if (p2Pick) autoFillPlayerPick("p2", p2Pick);
+    if (pick) {
+      autoFillPlayerPick("p1", pick);
+      autoFillPlayerPick("p2", pick);
+    }
   }
 
   function resolveEvent() {
@@ -780,6 +827,34 @@ export function useGameState() {
         advanceDraft();
         return;
       }
+      case "burn-notice": {
+        // Both players drop one drafted agent (the next scheduled player first), then
+        // each drafts a replacement. See burnAgent().
+        const first = peekNextScheduledPlayer();
+        setBurnTurns([first, other(first)]);
+        return; // the burn sub-sequence takes over; the draft resumes when it is done
+      }
+      case "copycat": {
+        // Each player's NEXT pick must be an agent the opponent already owns.
+        setPickRestriction({
+          p1: hasUpcomingPick("p1")
+            ? { kind: "copycat", picksRemaining: 1 }
+            : null,
+          p2: hasUpcomingPick("p2")
+            ? { kind: "copycat", picksRemaining: 1 }
+            : null,
+        });
+        advanceDraft();
+        return;
+      }
+      case "snap-decision": {
+        setSnapPicks({
+          p1: hasUpcomingPick("p1") ? SNAP_DECISION_PICKS : 0,
+          p2: hasUpcomingPick("p2") ? SNAP_DECISION_PICKS : 0,
+        });
+        advanceDraft();
+        return;
+      }
       default: {
         // Invitations: each player gets the item in place of their next pick. What it
         // becomes is chosen later, when it is put in a squad.
@@ -792,6 +867,46 @@ export function useGameState() {
         return;
       }
     }
+  }
+
+  // ----- Burn Notice -----
+
+  // The agents a player may drop: their real drafted agents (not Soul Stones / Invitations).
+  function burnChoices(p: PlayerId): Agent[] {
+    return rosters[p].filter((a) => !isMorphItem(a.id));
+  }
+
+  // `player` drops `agentId`: it leaves their roster and is banned. Once both players
+  // have dropped, each one gets a replacement pick right away (queue: first, second).
+  function burnAgent(player: PlayerId, agentId: string) {
+    if (!burnTurns || burnTurns[0] !== player) return;
+    if (!burnChoices(player).some((a) => a.id === agentId)) return;
+    if (!claimTurn(`burn:${draftPointer}:${burnTurns.length}`)) return;
+
+    setRosters((r) => ({ ...r, [player]: r[player].filter((a) => a.id !== agentId) }));
+    setBanned((b) => (b.includes(agentId) ? b : [...b, agentId]));
+
+    const rest = burnTurns.slice(1);
+    if (rest.length > 0) {
+      setBurnTurns(rest);
+      return;
+    }
+    // everyone has dropped: two replacement picks go in right after this event
+    setBurnTurns(null);
+    const order: PlayerId[] = [other(player), player]; // whoever dropped first picks first
+    setDraftQueue((q) => [
+      ...q.slice(0, draftPointer + 1),
+      ...order.map((p) => ({ type: "pick" as const, player: p })),
+      ...q.slice(draftPointer + 1),
+    ]);
+    setDraftPointer(draftPointer + 1); // straight onto the first replacement pick
+  }
+
+  function autoResolveBurn() {
+    if (!burnTurns) return;
+    const player = burnTurns[0];
+    const pick = randomFrom(burnChoices(player));
+    if (pick) burnAgent(player, pick.id);
   }
 
   // ----- Extra ban sub-sequence (Ban Wave / Ban 2x / Ban 1x) -----
@@ -881,6 +996,15 @@ export function useGameState() {
         return;
       }
     }
+    if (roundEffects.modifier?.id === "reformatting") {
+      // Both locked-in squads keep their agents but get a new random ORDER.
+      const order = memoRoll(
+        `reformat:${round}:${roundAttempt}`,
+        { p1: squads.p1, p2: squads.p2 },
+        () => ({ p1: reorderSquad(squads.p1), p2: reorderSquad(squads.p2) }),
+      );
+      if (squads.p1.length > 0 || squads.p2.length > 0) setSquads(order);
+    }
     beginScore();
   }
 
@@ -968,6 +1092,7 @@ export function useGameState() {
     lockedSquadRef.current = { p1: false, p2: false };
     controlLockedRef.current = { p1: false, p2: false };
     setControlPicks({ p1: null, p2: null });
+    setControlForms({ p1: null, p2: null });
     setControlLocked({ p1: false, p2: false });
     setSwapped(false);
     setForcedPick({ p1: null, p2: null });
@@ -980,6 +1105,7 @@ export function useGameState() {
 
   function confirmBossAndBeginSquad() {
     const mod = roundEffects.modifier?.id;
+    setVetoSaved([]);
     resetSquadBuilding();
     if (mod === "tunnel-vision") {
       // One random agent each is already in the squad (and locked there). The
@@ -992,7 +1118,64 @@ export function useGameState() {
       setSquads(forced);
       setForcedPick({ p1: forced.p1[0] ?? null, p2: forced.p2[0] ?? null });
     }
+
+    // Frozen in Time (from the previous round): each player carries over the agents of
+    // that round's team who are still on their roster. The winner normally keeps all 3
+    // (locked in); if Kamikaze took 2 of them in between, the 1 left is locked in and
+    // they pick 2 new ones. The loser keeps their surviving agent(s) and picks the
+    // rest. A carried over agent can't be swapped out. Skipped when
+    // this round already forces/controls a squad slot (Tunnel Vision, Puppeteer, Mind
+    // Control), because the two rules would fight over the same slots.
+    setFrozenInfo(null);
+    let bothPreLocked = false;
+    if (
+      frozenCarry &&
+      mod !== "tunnel-vision" &&
+      mod !== "puppeteer" &&
+      roundEffects.affix?.id !== "mind-control"
+    ) {
+      const { winner, winnerSquad, winnerForms, loserKeep } = frozenCarry;
+      const loser = other(winner);
+      const has = (p: PlayerId, id: string) =>
+        rosters[p].some((a) => a.id === id);
+      // Only agents still on the roster can be carried over (Kamikaze may have taken some).
+      const winnerKeep = winnerSquad.filter((id) => has(winner, id));
+      const loserKept = loserKeep.filter((id) => has(loser, id));
+
+      const lockedNow = { p1: false, p2: false };
+      const nextSquads = { p1: [] as string[], p2: [] as string[] };
+      const carry = (p: PlayerId, keep: string[]) => {
+        if (keep.length >= SQUAD_SIZE) {
+          // the whole team carries over: nothing left to choose
+          nextSquads[p] = keep.slice(0, SQUAD_SIZE);
+          lockedNow[p] = true;
+        } else if (keep.length > 0) {
+          // part of the team carries over: it is locked in, the rest is picked as usual
+          nextSquads[p] = keep;
+          setForcedPick((f) => ({ ...f, [p]: keep[0] }));
+        }
+      };
+      carry(winner, winnerKeep);
+      carry(loser, loserKept);
+      if (winnerKeep.length > 0)
+        setMorphChoices((m) => ({
+          ...m,
+          [winner]: Object.fromEntries(
+            Object.entries(winnerForms).filter(([id]) =>
+              winnerKeep.includes(id),
+            ),
+          ),
+        }));
+      setSquads(nextSquads);
+      lockedSquadRef.current = lockedNow;
+      setSquadsConfirmed({ ...lockedNow });
+      bothPreLocked = lockedNow.p1 && lockedNow.p2;
+      setFrozenInfo({ winner, winnerKept: winnerKeep, kept: loserKept });
+    }
+    setFrozenCarry(null);
+
     setRoundStage("squad");
+    if (bothPreLocked) startBattle(); // nobody has anything left to choose
   }
 
   // ----- Squad select -----
@@ -1211,7 +1394,11 @@ export function useGameState() {
       mainSizeOf(player),
       forcedPick[player] ? [forcedPick[player] as string] : [],
     );
-    const conv = splitInvitations(player, filled, resolveMorphs(player, filled));
+    const conv = splitInvitations(
+      player,
+      filled,
+      resolveMorphs(player, filled),
+    );
     setSquads((s) => ({ ...s, [player]: conv.squad }));
     setMorphChoices((m) => ({ ...m, [player]: conv.forms }));
     applyRosterSwaps(player, conv.swaps);
@@ -1259,10 +1446,28 @@ export function useGameState() {
     const target = other(controller);
     if (!controlOpenFor(target) || controlLockedRef.current[target]) return;
     if (!isControlEligible(controller, agent.id)) return;
+    // A Soul Stone / Invitation is picked through the form popup (chooseControlForm).
+    if (isMorphItem(agent.id)) return;
+    setControlForms((f) => ({ ...f, [target]: null }));
     setControlPicks((c) => ({
       ...c,
       [target]: c[target] === agent.id ? null : agent.id,
     }));
+  }
+
+  // The controller gives their opponent a Soul Stone / Invitation AND decides which
+  // agent it becomes (instead of a random one).
+  function chooseControlForm(
+    controller: PlayerId,
+    itemId: string,
+    agentId: string,
+  ) {
+    const target = other(controller);
+    if (!controlOpenFor(target) || controlLockedRef.current[target]) return;
+    if (!isMorphItem(itemId) || !isControlEligible(controller, itemId)) return;
+    if (!morphOptionsFor(target, itemId).some((a) => a.id === agentId)) return;
+    setControlPicks((c) => ({ ...c, [target]: itemId }));
+    setControlForms((f) => ({ ...f, [target]: agentId }));
   }
 
   function lockControl(target: PlayerId, agentId: string) {
@@ -1272,9 +1477,17 @@ export function useGameState() {
     setControlPicks((c) => ({ ...c, [target]: agentId }));
     // the chosen agent becomes the target's last squad slot
     if (isMorphItem(agentId)) {
-      // the opponent chose a Soul Stone / Invitation for them: its form is rolled for them
+      // the opponent chose a Soul Stone / Invitation for them, and the form they
+      // picked is used (only if they ran out of time is it rolled)
       const full = [...squads[target], agentId];
-      const conv = splitInvitations(target, full, resolveMorphs(target, full));
+      const forms = resolveMorphs(target, full);
+      const chosenForm = controlForms[target];
+      if (
+        chosenForm &&
+        morphOptionsFor(target, agentId).some((a) => a.id === chosenForm)
+      )
+        forms[agentId] = chosenForm;
+      const conv = splitInvitations(target, full, forms);
       setSquads((s) => ({ ...s, [target]: conv.squad }));
       setMorphChoices((m) => ({ ...m, [target]: conv.forms }));
       applyRosterSwaps(target, conv.swaps);
@@ -1289,6 +1502,8 @@ export function useGameState() {
     const pick = controlPicks[target];
     if (!pick || !controlOpenFor(target)) return;
     if (!isControlEligible(controller, pick)) return;
+    // a Soul Stone / Invitation also needs the form the controller chose for it
+    if (isMorphItem(pick) && !controlForms[target]) return;
     lockControl(target, pick);
   }
 
@@ -1348,13 +1563,9 @@ export function useGameState() {
 
     const loser: PlayerId = submitted.p1 ? "p2" : "p1";
     const t1 =
-      submitted.p1 && hasTime(timeInputs.p1)
-        ? timeSeconds(timeInputs.p1)
-        : 0;
+      submitted.p1 && hasTime(timeInputs.p1) ? timeSeconds(timeInputs.p1) : 0;
     const t2 =
-      submitted.p2 && hasTime(timeInputs.p2)
-        ? timeSeconds(timeInputs.p2)
-        : 0;
+      submitted.p2 && hasTime(timeInputs.p2) ? timeSeconds(timeInputs.p2) : 0;
     finalizeRound(loser, t1, t2, "timeout");
   }
 
@@ -1420,13 +1631,29 @@ export function useGameState() {
     setPendingRoundWinner(other(loser));
 
     // Removal takes `count` agents; a loser who couldn't field a full squad
-    // afterwards has lost the match. A Veto Card does NOT prevent that: it only
-    // spares the agents of a loser who could afford the removal anyway.
+    // afterwards has lost the match, unless they hold a Veto Card: on the verge
+    // of elimination it is played automatically as a lifeline (nothing is removed).
     if (
-      lossEndsMatch(rosters[loser].length, cfg.minRoster, removalCountFor(loser))
+      lossEndsMatch(
+        rosters[loser].length,
+        cfg.minRoster,
+        removalCountFor(loser),
+      )
     ) {
-      setWinner(other(loser));
-      setPhase("gameover");
+      if (!veto[loser]) {
+        setWinner(other(loser));
+        setPhase("gameover");
+        return;
+      }
+      const nextVeto = { ...veto, [loser]: false };
+      setVeto(nextVeto);
+      setVetoSaved([loser]);
+      setEliminatedThisRound({ p1: [], p2: [] });
+      finishRoundAndAdvance({ p1: [], p2: [] }, other(loser), {
+        rosters,
+        eliminatedPool,
+        veto: nextVeto,
+      });
       return;
     }
 
@@ -1452,25 +1679,50 @@ export function useGameState() {
     recordPlayed();
     setPendingRoundWinner(null); // nobody won this round
 
-    if (
-      lossEndsMatch(rosters.p1.length, cfg.minRoster, removalCountFor("p1"))
-    ) {
+    // On the verge of elimination a Veto Card is played automatically; without one
+    // the player loses the match.
+    const onVerge = (p: PlayerId) =>
+      lossEndsMatch(rosters[p].length, cfg.minRoster, removalCountFor(p));
+    if (onVerge("p1") && !veto.p1) {
       setWinner("p2");
       setPhase("gameover");
       return;
     }
-    if (
-      lossEndsMatch(rosters.p2.length, cfg.minRoster, removalCountFor("p2"))
-    ) {
+    if (onVerge("p2") && !veto.p2) {
       setWinner("p1");
       setPhase("gameover");
       return;
     }
+    const saved = (["p1", "p2"] as PlayerId[]).filter(
+      (p) => onVerge(p) && veto[p],
+    );
+    if (saved.length > 0) {
+      const nextVeto = {
+        p1: veto.p1 && !saved.includes("p1"),
+        p2: veto.p2 && !saved.includes("p2"),
+      };
+      setVeto(nextVeto);
+      setVetoSaved(saved);
+    }
 
-    const p1Removal = buildPendingRemovalFor("p1");
-    const p2Removal = buildPendingRemovalFor("p2");
-    setPendingRemovals([p1Removal, p2Removal]);
-    setRemovalSelection(p1Removal.locked ?? []);
+    const removals = (["p1", "p2"] as PlayerId[])
+      .filter((p) => !saved.includes(p))
+      .map(buildPendingRemovalFor);
+    if (removals.length === 0) {
+      // both were saved by their cards: nothing to remove, the round is replayed
+      setEliminatedThisRound({ p1: [], p2: [] });
+      finishRoundAndAdvance({ p1: [], p2: [] }, null, {
+        rosters,
+        eliminatedPool,
+        veto: {
+          p1: veto.p1 && !saved.includes("p1"),
+          p2: veto.p2 && !saved.includes("p2"),
+        },
+      });
+      return;
+    }
+    setPendingRemovals(removals);
+    setRemovalSelection(removals[0].locked ?? []);
   }
 
   // Same round number, new boss, fresh squads. Active modifiers/affixes stay on.
@@ -1493,7 +1745,10 @@ export function useGameState() {
 
   // Returns true if the match just ended.
   function proceedAfterRound(): boolean {
-    if (round === cfg.rounds && roundWins.p1 !== roundWins.p2) {
+    // From the last regulation round on every round is a Sudden Death. If the score
+    // is level afterwards (e.g. 4-3, then the trailing player wins -> 4-4), another
+    // Sudden Death follows, and it decides the match.
+    if (round >= cfg.rounds && roundWins.p1 !== roundWins.p2) {
       setWinner(roundWins.p1 > roundWins.p2 ? "p1" : "p2");
       setPhase("gameover");
       return true;
@@ -1502,13 +1757,15 @@ export function useGameState() {
     return false;
   }
 
-  // Both players are down to the minimum roster (3 agents): nothing left to trade,
-  // so the match skips straight to the Sudden Death round (the last regulation round).
+  // Both players are down to 3 or 4 agents (minimum roster + 1): little left to
+  // trade, so the match skips straight to the Sudden Death round (the last regulation
+  // round), whichever round it is now.
   function skipsToSuddenDeath(rosters: Record<PlayerId, Agent[]>): boolean {
+    const limit = cfg.minRoster + SUDDEN_DEATH_EXTRA_AGENTS;
     return (
       round + 1 < cfg.rounds &&
-      rosters.p1.length <= cfg.minRoster &&
-      rosters.p2.length <= cfg.minRoster
+      rosters.p1.length <= limit &&
+      rosters.p2.length <= limit
     );
   }
 
@@ -1526,25 +1783,16 @@ export function useGameState() {
       return;
     }
 
-    // Safety net: a level score after regulation goes to overtime (first to
-    // OVERTIME_STREAK_TO_WIN wins in a row). Rounds are decisive, so this is rare.
-    if (round > cfg.rounds) {
-      const next: Record<PlayerId, number> = {
-        p1: roundWinner === "p1" ? overtimeStreak.p1 + 1 : 0,
-        p2: roundWinner === "p2" ? overtimeStreak.p2 + 1 : 0,
-      };
-      setOvertimeStreak(next);
-      if (next[roundWinner] >= OVERTIME_STREAK_TO_WIN) {
-        setWinner(roundWinner);
-        setPhase("gameover");
-        return;
-      }
-    }
-
     const nextGrayed: Record<PlayerId, Record<string, number>> = {
       p1: {},
       p2: {},
     };
+    // Nitro Fueled: the agents each player selected are energized, so playing this
+    // round does not put them on cooldown (they can be picked again next round).
+    // Frozen in Time needs the same: the teams that fought must be playable again.
+    const energized =
+      roundEffects.modifier?.id === "nitro-fueled" ||
+      roundEffects.modifier?.id === "frozen-in-time";
     (["p1", "p2"] as PlayerId[]).forEach((p) => {
       nextGrayed[p] = nextCooldowns({
         rosterIds: rosters[p].map((a) => a.id),
@@ -1552,10 +1800,25 @@ export function useGameState() {
         squad: squads[p],
         eliminated: eliminated[p], // only THIS player's eliminations
         cooldownRounds: COOLDOWN_ROUNDS,
-        immune: immune[p],
+        immune: energized ? [...immune[p], ...squads[p]] : immune[p],
       });
     });
     setGrayedOut(nextGrayed);
+    // Frozen in Time: next round the winner replays this exact team and the loser keeps
+    // the agents of theirs that survived the removal (normally exactly one).
+    if (roundEffects.modifier?.id === "frozen-in-time") {
+      const loser = other(roundWinner);
+      setFrozenCarry({
+        winner: roundWinner,
+        winnerSquad: [...squads[roundWinner]],
+        winnerForms: { ...morphChoices[roundWinner] },
+        loserKeep: squads[loser].filter((id) =>
+          projected.rosters[loser].some((a) => a.id === id),
+        ),
+      });
+    } else {
+      setFrozenCarry(null);
+    }
     // Overworked fatigue ticks down once per decided round.
     setFatigue((f) => {
       const tick = (m: Record<string, number>) =>
@@ -1696,27 +1959,28 @@ export function useGameState() {
       return;
     }
 
-    // affix: the leader gets the negative, the loser chooses. No leader, no affix.
-    const leader = leaderOf(roundWins);
+    // affix: the player with MORE agents is the leader and gets the negative; the
+    // player with fewer agents chooses. Level on agents = no leader = no affix.
+    const leader = ctx ? leaderByAgents(ctx.rosters) : null;
     const exclude = rest.includes("modifier") ? ["mind-control"] : [];
     const offer =
       ctx && leader
         ? memoRoll(
-          `affixoffer:${round}`,
-          {
-            leader,
-            exclude,
-            p1: idsOf(ctx.rosters.p1),
-            p2: idsOf(ctx.rosters.p2),
-            pool1: idsOf(ctx.eliminatedPool.p1),
-            pool2: idsOf(ctx.eliminatedPool.p2),
-            last: ctx.lastSquads,
-            winner: ctx.lastWinner,
-            immune: ctx.immune,
-            ended: ctx.round,
-          },
-          () => rollAffixOffer(ctx, leader, Math.random, exclude),
-        )
+            `affixoffer:${round}`,
+            {
+              leader,
+              exclude,
+              p1: idsOf(ctx.rosters.p1),
+              p2: idsOf(ctx.rosters.p2),
+              pool1: idsOf(ctx.eliminatedPool.p1),
+              pool2: idsOf(ctx.eliminatedPool.p2),
+              last: ctx.lastSquads,
+              winner: ctx.lastWinner,
+              immune: ctx.immune,
+              ended: ctx.round,
+            },
+            () => rollAffixOffer(ctx, leader, Math.random, exclude),
+          )
         : null;
     if (!offer) {
       startInterlude(rest, ctx);
@@ -1779,14 +2043,14 @@ export function useGameState() {
         const c = byId(contractCandidates(interludeCtx, target));
         return c.length
           ? {
-            candidates: c,
-            min: 1,
-            max: 1,
-            label: "CHOOSE 1 AGENT TO WORK OVERTIME",
-          }
+              candidates: c,
+              min: 1,
+              max: 1,
+              label: "CHOOSE 1 AGENT TO WORK OVERTIME",
+            }
           : wasted(
-            "NO EFFECT — nobody from last round is left to work overtime.",
-          );
+              "NO EFFECT — nobody from last round is left to work overtime.",
+            );
       }
       case "emergency-reinforcements":
         return {
@@ -1825,15 +2089,19 @@ export function useGameState() {
       case "frozen-assets": {
         if (!restrictionsMatter(interludeCtx, target))
           return wasted("NO EFFECT — squads already use the whole roster.");
-        const c = frozenCandidates(interludeCtx, target, Object.keys(fatigue[target]));
+        const c = frozenCandidates(
+          interludeCtx,
+          target,
+          Object.keys(fatigue[target]),
+        );
         const n = Math.min(2, c.length);
         return n
           ? {
-            candidates: c,
-            min: n,
-            max: n,
-            label: `CHOOSE ${n} AGENT${n > 1 ? "S" : ""} FROM ${displayName(target).toUpperCase()}’S ROSTER TO FREEZE`,
-          }
+              candidates: c,
+              min: n,
+              max: n,
+              label: `CHOOSE ${n} AGENT${n > 1 ? "S" : ""} FROM ${displayName(target).toUpperCase()}’S ROSTER TO FREEZE`,
+            }
           : wasted("NO EFFECT — there is nobody left to freeze.");
       }
       default:
@@ -1870,10 +2138,10 @@ export function useGameState() {
         title: def.title,
         desc: affixOffer
           ? describeAffix(def, {
-            leader: displayName(affixOffer.leader),
-            trailer: displayName(affixOffer.chooser),
-            viewer: null,
-          })
+              leader: displayName(affixOffer.leader),
+              trailer: displayName(affixOffer.chooser),
+              viewer: null,
+            })
           : "",
         polarity: def.polarity,
         target,
@@ -1960,7 +2228,9 @@ export function useGameState() {
             );
             const out: Agent[] = [];
             while (out.length < 1 && left.length) {
-              out.push(...left.splice(Math.floor(Math.random() * left.length), 1));
+              out.push(
+                ...left.splice(Math.floor(Math.random() * left.length), 1),
+              );
             }
             return out;
           },
@@ -1993,7 +2263,8 @@ export function useGameState() {
       }
       case "veto-card":
         setVeto((v) => ({ ...v, [target]: true }));
-        note = "Veto Card ready: use it instead of removing agents on your next loss.";
+        note =
+          "Veto Card ready: use it instead of removing agents on your next loss.";
         break;
       case "kamikaze":
         if (!spec?.noEffect && sel.length === 2) {
@@ -2123,10 +2394,11 @@ export function useGameState() {
     setGatekeeperActive(false);
     setPickRestriction({ p1: null, p2: null });
     setExtraBans(null);
+    setBurnTurns(null);
+    setSnapPicks({ p1: 0, p2: 0 });
     setWaveLockedCategories([]);
     setRound(1);
     setRoundWins({ p1: 0, p2: 0 });
-    setOvertimeStreak({ p1: 0, p2: 0 });
     setPendingRoundWinner(null);
     setRoundStage("boss");
     setCurrentBoss(null);
@@ -2146,6 +2418,9 @@ export function useGameState() {
     setEliminatedPool({ p1: [], p2: [] });
     setFatigue({ p1: {}, p2: {} });
     setVeto({ p1: false, p2: false });
+    setVetoSaved([]);
+    setFrozenCarry(null);
+    setFrozenInfo(null);
     setImmune({ p1: [], p2: [] });
     setPlayedHistory({ p1: [], p2: [] });
     setLossPenalty({ p1: 0, p2: 0 });
@@ -2158,6 +2433,7 @@ export function useGameState() {
     setNecroSacrificed([]);
     setModifierRoll(null);
     setControlPicks({ p1: null, p2: null });
+    setControlForms({ p1: null, p2: null });
     setControlLocked({ p1: false, p2: false });
     controlLockedRef.current = { p1: false, p2: false };
     setSwapped(false);
@@ -2259,11 +2535,11 @@ export function useGameState() {
     : dejaVuTeams
       ? dejaVuTeams
       : swapped
-      ? { p1: squads.p2, p2: squads.p1 }
-      : squads;
+        ? { p1: squads.p2, p2: squads.p1 }
+        : squads;
   // morph forms belong to whoever built the squad, so they swap along with it
-  const battleMorphs: Record<PlayerId, Record<string, string>> =
-    presetTeam || dejaVuTeams
+  const battleMorphs: Record<PlayerId, Record<string, string>> = presetTeam ||
+  dejaVuTeams
     ? { p1: {}, p2: {} }
     : swapped
       ? { p1: morphChoices.p2, p2: morphChoices.p1 }
@@ -2286,10 +2562,15 @@ export function useGameState() {
     gatekeeperActive,
     pickRestriction: effectivePickRestriction, // what the UI should enforce for the current pick
     extraBans,
+    burnTurns,
+    burnChoices,
+    burnAgent,
+    autoResolveBurn,
+    pickSeconds,
+    snapPicks,
     waveLockedCategories,
     round,
     roundWins,
-    overtimeStreak,
     roundStage,
     currentBoss,
     squads,
@@ -2323,8 +2604,10 @@ export function useGameState() {
       hasControlSlot: { p1: hasControlSlot("p1"), p2: hasControlSlot("p2") },
       controlOpen: { p1: controlOpenFor("p1"), p2: controlOpenFor("p2") },
       controlPicks,
+      controlForms,
       controlLocked,
       forced: forcedPick,
+      frozen: frozenInfo,
     },
     battleSquads, // what each player actually plays (swapped under Armory Swap)
     morphChoices,
@@ -2337,6 +2620,7 @@ export function useGameState() {
     confirmDejaVu,
     autoResolveDejaVu,
     veto,
+    vetoSaved,
     acknowledgePreset,
     morphOptionsFor,
     chooseMorph,
@@ -2356,6 +2640,7 @@ export function useGameState() {
     displayName,
     isSquadEligible,
     isControlEligible,
+    chooseControlForm,
     toggleControlPick,
     confirmControl,
     autoResolveControl,

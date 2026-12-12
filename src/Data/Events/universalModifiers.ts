@@ -21,7 +21,10 @@ export type ModifierId =
   | "puppeteer"
   | "mirror-match"
   | "armory-swap"
-  | "deja-vu";
+  | "deja-vu"
+  | "nitro-fueled"
+  | "reformatting"
+  | "frozen-in-time";
 
 export const SECRET_HINTS = [
   "SOMETHING UNUSUAL MIGHT HAPPEN...",
@@ -70,4 +73,28 @@ export const UNIVERSAL_MODIFIERS: ModifierDef[] = [
     desc: "Disregard locked-in squads. Each player must assemble a new squad from the Agents eliminated from their opponent's roster.",
     ready: true,
   },
+  {
+    id: "nitro-fueled",
+    title: "Nitro Fueled",
+    flair: "???",
+    secret: true,
+    desc: "Agents become energized and will not fatigue for the next turn.",
+    ready: true,
+  },
+  {
+    id: "reformatting",
+    title: "Reformatting",
+    flair: "???",
+    secret: true,
+    desc: "Shuffle the order of Agents in each player's current team.",
+    ready: true,
+  },
+  // {
+  //   id: "frozen-in-time",
+  //   title: "Frozen in Time",
+  //   flair: "???",
+  //   secret: true,
+  //   desc: "Both players must re-use the selected Agents for the following fight.",
+  //   ready: true,
+  // },
 ];
