@@ -31,10 +31,7 @@ export function HostControls({
         <span
           className={`font-pixel text-[0.875rem] ${paused ? "text-event" : "text-text-muted"}`}
         >
-          {paused ? "PAUSED" : "LIVE"}
-        </span>
-        <span className="font-pixel text-[0.875rem] text-text-dim">
-          {Math.max(steps - 1, 0)} STEPS
+          {paused ? "PAUSED" : "HOST"}
         </span>
       </div>
       <button
